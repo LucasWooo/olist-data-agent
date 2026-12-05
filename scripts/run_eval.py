@@ -588,7 +588,8 @@ def _has_live_llm_key() -> bool:
     import os
 
     return bool(
-        os.environ.get("OPENAI_API_KEY")
+        os.environ.get("COMMAND_CODE_API_KEY")
+        or os.environ.get("OPENAI_API_KEY")
         or os.environ.get("DEEPSEEK_API_KEY")
         or os.environ.get("DASHSCOPE_API_KEY")
     )

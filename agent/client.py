@@ -27,7 +27,7 @@ OfflineLLMHook = Callable[[str, dict[str, Any]], str | dict[str, Any]]
 class LLMConfig:
     """OpenAI-compatible LLM configuration loaded from environment variables."""
 
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     base_url: str | None = None
     model: str = "gpt-4o-mini"
     provider: str = "offline"
@@ -93,6 +93,17 @@ class LLMConfig:
         return bool(self.api_key and self.api_key.strip())
 
 
+def redact_secrets(text: str, secrets: list[str | None] | None = None) -> str:
+    """Mask API keys and Bearer tokens so secrets never leak into UI or logs."""
+    out = text or ""
+    for sec in secrets or []:
+        if sec and sec.strip():
+            out = out.replace(sec.strip(), "[REDACTED]")
+    out = re.sub(r"(?i)(Bearer\s+)[A-Za-z0-9._\-]{6,}", r"\1[REDACTED]", out)
+    out = re.sub(r"\bsk-[A-Za-z0-9_\-]{6,}", "[REDACTED]", out)
+    return out
+
+
 def fetch_available_models(
     llm_config: LLMConfig,
     timeout: float = 10.0,
@@ -110,9 +121,15 @@ def fetch_available_models(
         resp.raise_for_status()
         payload = resp.json()
     except httpx.HTTPStatusError as exc:
-        return [], f"模型列表请求失败 (HTTP {exc.response.status_code})"
+        return [], redact_secrets(
+            f"模型列表请求失败 (HTTP {exc.response.status_code})",
+            [llm_config.api_key],
+        )
     except Exception as exc:
-        return [], f"模型列表请求异常: {type(exc).__name__}"
+        return [], redact_secrets(
+            f"模型列表请求异常: {type(exc).__name__}",
+            [llm_config.api_key],
+        )
 
     raw_items: list[Any] = []
     if isinstance(payload, dict) and isinstance(payload.get("data"), list):
@@ -401,15 +418,18 @@ class DataAgentClient:
             return str(hook_out)
 
         client = self._get_openai_client()
-        resp = client.chat.completions.create(
-            model=self.llm_config.model,
-            temperature=self.llm_config.temperature,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        )
-        return resp.choices[0].message.content or ""
+        try:
+            resp = client.chat.completions.create(
+                model=self.llm_config.model,
+                temperature=self.llm_config.temperature,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            )
+            return resp.choices[0].message.content or ""
+        except Exception as exc:
+            raise RuntimeError(redact_secrets(str(exc), [self.llm_config.api_key])) from None
 
     def ask(
         self,

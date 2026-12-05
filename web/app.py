@@ -18,7 +18,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 load_dotenv(ROOT_DIR / ".env", override=False)
 
-from agent.client import DataAgentClient, LLMConfig, fetch_available_models
+from agent.client import DataAgentClient, LLMConfig, fetch_available_models, redact_secrets
 from agent.disambiguator import DisambiguationResult
 from eval.question_bank import QuestionBank, QuestionVerificationError
 from mcp_server.config import WarehouseConfig, load_config
@@ -269,29 +269,35 @@ def render_view_chat(cfg: WarehouseConfig, agent: DataAgentClient, is_live_llm: 
         remember_term = st.checkbox("记住该术语口径到自进化记忆（下次自动识别）", value=True, key="disamb_remember")
         if st.button("确认口径并执行查询", key="disamb_confirm"):
             selected_opt = disamb.options[chosen_idx]
-            res = agent.ask(
-                st.session_state.pending_question,
-                pending_disambiguation=disamb,
-                clarification_reply=str(selected_opt.index),
-                remember_term=remember_term,
-            )
-            st.session_state.pending_disambiguation = None
-            st.session_state.pending_question = None
-            st.session_state.chat_history.append(res.to_dict())
-            st.rerun()
+            try:
+                res = agent.ask(
+                    st.session_state.pending_question,
+                    pending_disambiguation=disamb,
+                    clarification_reply=str(selected_opt.index),
+                    remember_term=remember_term,
+                )
+                st.session_state.pending_disambiguation = None
+                st.session_state.pending_question = None
+                st.session_state.chat_history.append(res.to_dict())
+                st.rerun()
+            except Exception as exc:
+                st.error(f"查询失败：{redact_secrets(str(exc), [agent.llm_config.api_key])}")
 
     user_input = st.chat_input("输入业务问题（支持自然语言查数、口径消歧、自愈演示）...")
     prompt = triggered_sample or user_input
     if prompt:
-        res = agent.ask(prompt)
-        if res.status == "needs_clarification" and res.disambiguation is not None:
-            st.session_state.pending_disambiguation = res.disambiguation
-            st.session_state.pending_question = prompt
-        else:
-            st.session_state.pending_disambiguation = None
-            st.session_state.pending_question = None
-            st.session_state.chat_history.append(res.to_dict())
-        st.rerun()
+        try:
+            res = agent.ask(prompt)
+            if res.status == "needs_clarification" and res.disambiguation is not None:
+                st.session_state.pending_disambiguation = res.disambiguation
+                st.session_state.pending_question = prompt
+            else:
+                st.session_state.pending_disambiguation = None
+                st.session_state.pending_question = None
+                st.session_state.chat_history.append(res.to_dict())
+            st.rerun()
+        except Exception as exc:
+            st.error(f"请求失败：{redact_secrets(str(exc), [agent.llm_config.api_key])}")
 
 
 # =====================================================================
@@ -677,6 +683,10 @@ def main() -> None:
                 value=st.session_state.session_api_key,
                 type="password",
             )
+            if st.session_state.session_api_key and st.button("清除页面临时密钥", key="clear_session_key"):
+                st.session_state.session_api_key = ""
+                st.rerun()
+            st.caption("安全提示：密钥仅保存在服务端内存或本地 .env，不会写入日志、对话记录或页面源码。")
             st.session_state.session_base_url = st.text_input(
                 "Base URL（留空使用默认）",
                 value=st.session_state.session_base_url,
