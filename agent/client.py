@@ -7,6 +7,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 import httpx
@@ -148,6 +149,35 @@ def fetch_available_models(
     if not models:
         return [], "接口返回成功，但未解析到可用模型列表"
     return sorted(models), None
+
+
+def save_default_model(model_name: str, env_path: Path | None = None) -> str:
+    """Safely persist COMMAND_CODE_MODEL to .env without touching or exposing secrets."""
+    cleaned = model_name.strip()
+    if not cleaned:
+        raise ValueError("Model name cannot be empty.")
+
+    os.environ["COMMAND_CODE_MODEL"] = cleaned
+    os.environ["OPENAI_MODEL"] = cleaned
+
+    target = env_path or (Path(__file__).resolve().parent.parent / ".env")
+    lines: list[str] = []
+    if target.exists():
+        lines = target.read_text(encoding="utf-8").splitlines()
+
+    updated = False
+    new_lines: list[str] = []
+    for line in lines:
+        if line.strip().startswith("COMMAND_CODE_MODEL="):
+            new_lines.append(f"COMMAND_CODE_MODEL={cleaned}")
+            updated = True
+        else:
+            new_lines.append(line)
+    if not updated:
+        new_lines.append(f"COMMAND_CODE_MODEL={cleaned}")
+
+    target.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    return cleaned
 
 
 class MCPWarehouseAdapter:

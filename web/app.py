@@ -18,7 +18,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 load_dotenv(ROOT_DIR / ".env", override=False)
 
-from agent.client import DataAgentClient, LLMConfig, fetch_available_models, redact_secrets
+from agent.client import DataAgentClient, LLMConfig, fetch_available_models, redact_secrets, save_default_model
 from agent.disambiguator import DisambiguationResult
 from eval.question_bank import QuestionBank, QuestionVerificationError
 from mcp_server.config import WarehouseConfig, load_config
@@ -42,10 +42,6 @@ def _init_session_state() -> None:
         st.session_state.pending_disambiguation = None
     if "pending_question" not in st.session_state:
         st.session_state.pending_question = None
-    if "session_api_key" not in st.session_state:
-        st.session_state.session_api_key = ""
-    if "session_base_url" not in st.session_state:
-        st.session_state.session_base_url = ""
     if "session_model" not in st.session_state:
         st.session_state.session_model = ""
     if "session_available_models" not in st.session_state:
@@ -61,10 +57,9 @@ def _get_config() -> WarehouseConfig:
 
 
 def _build_agent(cfg: WarehouseConfig) -> tuple[DataAgentClient, bool]:
-    api_key = st.session_state.session_api_key.strip() or None
-    base_url = st.session_state.session_base_url.strip() or None
+    load_dotenv(ROOT_DIR / ".env", override=False)
     model = st.session_state.session_model.strip() or None
-    llm_cfg = LLMConfig.from_env(api_key=api_key, base_url=base_url, model=model)
+    llm_cfg = LLMConfig.from_env(model=model)
     is_live_llm = llm_cfg.is_configured
     hook = None if is_live_llm else offline_demo_hook
     client = DataAgentClient(config=cfg, llm_config=llm_cfg, llm_hook=hook)
@@ -158,7 +153,7 @@ def render_view_chat(cfg: WarehouseConfig, agent: DataAgentClient, is_live_llm: 
     else:
         st.info(
             "当前运行模式：**离线规则演示模式**（未检测到 `COMMAND_CODE_API_KEY` / `OPENAI_API_KEY` / `DEEPSEEK_API_KEY` / `DASHSCOPE_API_KEY`）。"
-            "所有 SQL 均在真实 DuckDB 数仓执行；在左侧边栏填入 API Key 即可一键切换真实大模型。"
+            "所有 SQL 均在真实 DuckDB 数仓执行；在本地 `.env` 配置密钥后刷新即可切换真实大模型。"
         )
 
     with st.expander("⚡ 快速多维异动归因分析（直接调用归因引擎）", expanded=False):
@@ -667,36 +662,19 @@ def main() -> None:
             key="nav_view",
         )
         st.divider()
-        with st.expander("🔑 大模型与在线模型选择", expanded=False):
+        with st.expander("🤖 模型选择（仅服务端读取本地密钥）", expanded=True):
+            load_dotenv(ROOT_DIR / ".env", override=False)
             env_probe = LLMConfig.from_env(
-                api_key=st.session_state.session_api_key.strip() or None,
-                base_url=st.session_state.session_base_url.strip() or None,
                 model=st.session_state.session_model.strip() or None,
             )
             if env_probe.is_configured:
-                st.caption(f"已检测到密钥 ({env_probe.provider})，接口: {env_probe.base_url or '默认'}")
+                st.caption(f"本地密钥已就绪（{env_probe.provider}），仅在服务端调用，绝不暴露至网页。")
+                st.caption(f"当前默认模型：{env_probe.model}")
             else:
-                st.caption("未检测到密钥，当前使用离线演示模式")
+                st.caption("未检测到本地密钥，当前使用离线演示模式（请在本地 .env 配置密钥）。")
 
-            st.session_state.session_api_key = st.text_input(
-                "API Key (Command Code / OpenAI / DeepSeek / DashScope)",
-                value=st.session_state.session_api_key,
-                type="password",
-            )
-            if st.session_state.session_api_key and st.button("清除页面临时密钥", key="clear_session_key"):
-                st.session_state.session_api_key = ""
-                st.rerun()
-            st.caption("安全提示：密钥仅保存在服务端内存或本地 .env，不会写入日志、对话记录或页面源码。")
-            st.session_state.session_base_url = st.text_input(
-                "Base URL（留空使用默认）",
-                value=st.session_state.session_base_url,
-            )
-
-            if st.button("🔄 获取在线模型列表", key="fetch_models_btn", use_container_width=True):
-                probe_cfg = LLMConfig.from_env(
-                    api_key=st.session_state.session_api_key.strip() or None,
-                    base_url=st.session_state.session_base_url.strip() or None,
-                )
+            if st.button("🔄 打开 / 刷新在线模型列表", key="fetch_models_btn", use_container_width=True):
+                probe_cfg = LLMConfig.from_env()
                 models, err = fetch_available_models(probe_cfg)
                 st.session_state.session_available_models = models
                 st.session_state.session_models_error = err
@@ -709,17 +687,17 @@ def main() -> None:
                 current_m = st.session_state.session_model or env_probe.model
                 default_idx = avail.index(current_m) if current_m in avail else 0
                 chosen_model = st.selectbox(
-                    f"选择在线模型（共 {len(avail)} 个）",
+                    f"选择模型并设为默认（共 {len(avail)} 个）",
                     options=avail,
                     index=default_idx,
                     key="online_model_select",
                 )
-                st.session_state.session_model = chosen_model
-            else:
-                st.session_state.session_model = st.text_input(
-                    "模型名称（留空自动匹配，或先点击上方获取列表）",
-                    value=st.session_state.session_model,
-                )
+                if chosen_model and chosen_model != env_probe.model:
+                    st.session_state.session_model = chosen_model
+                    save_default_model(chosen_model, ROOT_DIR / ".env")
+                elif chosen_model and not st.session_state.session_model:
+                    st.session_state.session_model = chosen_model
+                st.success(f"已设为默认模型：{chosen_model}")
 
     agent, is_live_llm = _build_agent(cfg)
 

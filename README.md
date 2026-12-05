@@ -41,7 +41,7 @@ uv run python scripts/extract_lineage.py
 uv run streamlit run web/app.py
 ```
 
-如需切换真实大模型，可参考 `.env.example` 复制创建本地 `.env`（已被 `.gitignore` 忽略，绝不上传密钥），在其中配置 `COMMAND_CODE_API_KEY`（默认接口 `https://api.commandcode.ai/provider/v1`）或 `OPENAI_API_KEY`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`，也可在网页左侧边栏临时填入。未配置时默认以**离线规则演示模式**运行，所有查询仍真实执行于本地 DuckDB 数仓。
+如需切换真实大模型，可参考 `.env.example` 复制创建本地 `.env`（已被 `.gitignore` 忽略，绝不上传密钥），在其中配置 `COMMAND_CODE_API_KEY`（默认接口 `https://api.commandcode.ai/provider/v1`）或 `OPENAI_API_KEY`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`。为保障安全，密钥仅在服务端从本地 `.env` 或环境变量读取，绝不在网页端展示或输入；可在网页左侧边栏点击“打开 / 刷新在线模型列表”下拉切换模型并自动保存为默认模型。未配置密钥时默认以**离线规则演示模式**运行，所有查询仍真实执行于本地 DuckDB 数仓。
 
 ## 运行测试
 

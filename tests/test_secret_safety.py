@@ -45,7 +45,11 @@ def test_web_ui_never_exposes_env_api_key(monkeypatch) -> None:
 
     combined = "\n".join(visible_chunks)
     assert fake_secret not in combined
-    assert at.session_state["session_api_key"] == ""
+    assert "session_api_key" not in at.session_state
+    # Sidebar must never render any password / API key input field
+    app_src = (ROOT / "web" / "app.py").read_text(encoding="utf-8")
+    assert "session_api_key" not in app_src
+    assert 'type="password"' not in app_src
 
 
 def test_streamlit_error_details_disabled_and_env_gitignored() -> None:
@@ -54,3 +58,20 @@ def test_streamlit_error_details_disabled_and_env_gitignored() -> None:
 
     gi_text = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert ".env" in gi_text.splitlines()
+
+
+def test_save_default_model_preserves_secret_key(tmp_path: Path, monkeypatch) -> None:
+    from agent.client import save_default_model
+
+    env_file = tmp_path / ".env"
+    secret = "sk-keep-me-intact-8888"
+    env_file.write_text(
+        f"COMMAND_CODE_API_KEY={secret}\nCOMMAND_CODE_MODEL=gpt-4o-mini\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("COMMAND_CODE_MODEL", "gpt-4o-mini")
+    saved = save_default_model("claude-3-7-sonnet", env_path=env_file)
+    assert saved == "claude-3-7-sonnet"
+    content = env_file.read_text(encoding="utf-8")
+    assert f"COMMAND_CODE_API_KEY={secret}" in content
+    assert "COMMAND_CODE_MODEL=claude-3-7-sonnet" in content
