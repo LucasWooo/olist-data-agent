@@ -1,0 +1,1085 @@
+{
+  "generated_at": "2026-12-05T00:14:43.580470+00:00",
+  "total_nodes": 43,
+  "total_edges": 81,
+  "nodes": {
+    "raw.raw_orders": {
+      "name": "raw_orders",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_orders"
+      ]
+    },
+    "raw.raw_order_items": {
+      "name": "raw_order_items",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_order_items"
+      ]
+    },
+    "raw.raw_order_payments": {
+      "name": "raw_order_payments",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_order_payments"
+      ]
+    },
+    "raw.raw_order_reviews": {
+      "name": "raw_order_reviews",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_order_reviews"
+      ]
+    },
+    "raw.raw_customers": {
+      "name": "raw_customers",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_customers"
+      ]
+    },
+    "raw.raw_products": {
+      "name": "raw_products",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_products"
+      ]
+    },
+    "raw.raw_sellers": {
+      "name": "raw_sellers",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_sellers"
+      ]
+    },
+    "raw.raw_geolocation": {
+      "name": "raw_geolocation",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_geolocation"
+      ]
+    },
+    "raw.raw_category_translation": {
+      "name": "raw_category_translation",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_products"
+      ]
+    },
+    "raw.raw_marketing_qualified_leads": {
+      "name": "raw_marketing_qualified_leads",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_marketing_qualified_leads"
+      ]
+    },
+    "raw.raw_closed_deals": {
+      "name": "raw_closed_deals",
+      "schema": "raw",
+      "layer": "raw",
+      "materialized": "table",
+      "upstream": [],
+      "downstream": [
+        "staging.stg_closed_deals"
+      ]
+    },
+    "intermediate.int_order_items_agg": {
+      "name": "int_order_items_agg",
+      "schema": "intermediate",
+      "layer": "intermediate",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "order_id"
+      ],
+      "upstream": [
+        "staging.stg_order_items"
+      ],
+      "downstream": [
+        "marts.fct_orders"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/intermediate/int_order_items_agg.sql"
+    },
+    "intermediate.int_order_payments_agg": {
+      "name": "int_order_payments_agg",
+      "schema": "intermediate",
+      "layer": "intermediate",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "order_id"
+      ],
+      "upstream": [
+        "staging.stg_order_payments"
+      ],
+      "downstream": [
+        "marts.fct_orders"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/intermediate/int_order_payments_agg.sql"
+    },
+    "intermediate.int_order_reviews_agg": {
+      "name": "int_order_reviews_agg",
+      "schema": "intermediate",
+      "layer": "intermediate",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "order_id"
+      ],
+      "upstream": [
+        "staging.stg_order_reviews"
+      ],
+      "downstream": [
+        "marts.fct_orders"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/intermediate/int_order_reviews_agg.sql"
+    },
+    "intermediate.int_seller_funnel": {
+      "name": "int_seller_funnel",
+      "schema": "intermediate",
+      "layer": "intermediate",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "seller_id",
+        "mql_id"
+      ],
+      "upstream": [
+        "staging.stg_closed_deals",
+        "staging.stg_marketing_qualified_leads"
+      ],
+      "downstream": [
+        "marts.dim_sellers"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/intermediate/int_seller_funnel.sql"
+    },
+    "marts.dim_customers": {
+      "name": "dim_customers",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "customer_unique_id"
+      ],
+      "upstream": [
+        "staging.stg_customers",
+        "staging.stg_orders"
+      ],
+      "downstream": [],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/dim_customers.sql"
+    },
+    "marts.dim_geolocation": {
+      "name": "dim_geolocation",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "geolocation_zip_code_prefix"
+      ],
+      "upstream": [
+        "staging.stg_geolocation"
+      ],
+      "downstream": [],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/dim_geolocation.sql"
+    },
+    "marts.dim_products": {
+      "name": "dim_products",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "product_id"
+      ],
+      "upstream": [
+        "staging.stg_products"
+      ],
+      "downstream": [
+        "marts.fct_orders"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/dim_products.sql"
+    },
+    "marts.dim_sellers": {
+      "name": "dim_sellers",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "seller_id"
+      ],
+      "upstream": [
+        "intermediate.int_seller_funnel",
+        "staging.stg_geolocation",
+        "staging.stg_sellers"
+      ],
+      "downstream": [
+        "marts.fct_orders",
+        "marts.mart_seller_credit_health"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/dim_sellers.sql"
+    },
+    "marts.fct_order_items": {
+      "name": "fct_order_items",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "order_id",
+        "product_id",
+        "seller_id"
+      ],
+      "upstream": [
+        "staging.stg_customers",
+        "staging.stg_order_items",
+        "staging.stg_orders",
+        "staging.stg_products",
+        "staging.stg_sellers"
+      ],
+      "downstream": [
+        "marts.mart_seller_credit_health"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/fct_order_items.sql"
+    },
+    "marts.fct_orders": {
+      "name": "fct_orders",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "order_id",
+        "customer_unique_id",
+        "order_status",
+        "placed_gmv",
+        "approved_gmv",
+        "delivered_gmv"
+      ],
+      "upstream": [
+        "intermediate.int_order_items_agg",
+        "intermediate.int_order_payments_agg",
+        "intermediate.int_order_reviews_agg",
+        "marts.dim_products",
+        "marts.dim_sellers",
+        "staging.stg_customers",
+        "staging.stg_orders"
+      ],
+      "downstream": [
+        "marts.mart_monthly_business_kpis",
+        "marts.mart_seller_credit_health"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/fct_orders.sql"
+    },
+    "marts.mart_monthly_business_kpis": {
+      "name": "mart_monthly_business_kpis",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "order_purchase_month",
+        "customer_state",
+        "product_category_name_en"
+      ],
+      "upstream": [
+        "marts.fct_orders"
+      ],
+      "downstream": [],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/mart_monthly_business_kpis.sql"
+    },
+    "marts.mart_seller_credit_health": {
+      "name": "mart_seller_credit_health",
+      "schema": "marts",
+      "layer": "marts",
+      "materialized": "table",
+      "description": "",
+      "columns": [
+        "order_purchase_month",
+        "seller_id",
+        "credit_risk_tier"
+      ],
+      "upstream": [
+        "marts.dim_sellers",
+        "marts.fct_order_items",
+        "marts.fct_orders"
+      ],
+      "downstream": [],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/marts/mart_seller_credit_health.sql"
+    },
+    "staging.stg_closed_deals": {
+      "name": "stg_closed_deals",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "mql_id",
+        "seller_id"
+      ],
+      "upstream": [
+        "raw.raw_closed_deals"
+      ],
+      "downstream": [
+        "intermediate.int_seller_funnel"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_closed_deals.sql"
+    },
+    "staging.stg_customers": {
+      "name": "stg_customers",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "customer_id",
+        "customer_unique_id"
+      ],
+      "upstream": [
+        "raw.raw_customers"
+      ],
+      "downstream": [
+        "marts.dim_customers",
+        "marts.fct_order_items",
+        "marts.fct_orders"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_customers.sql"
+    },
+    "staging.stg_geolocation": {
+      "name": "stg_geolocation",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "geolocation_zip_code_prefix"
+      ],
+      "upstream": [
+        "raw.raw_geolocation"
+      ],
+      "downstream": [
+        "marts.dim_geolocation",
+        "marts.dim_sellers"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_geolocation.sql"
+    },
+    "staging.stg_marketing_qualified_leads": {
+      "name": "stg_marketing_qualified_leads",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "mql_id"
+      ],
+      "upstream": [
+        "raw.raw_marketing_qualified_leads"
+      ],
+      "downstream": [
+        "intermediate.int_seller_funnel"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_marketing_qualified_leads.sql"
+    },
+    "staging.stg_order_items": {
+      "name": "stg_order_items",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "order_id",
+        "product_id",
+        "seller_id"
+      ],
+      "upstream": [
+        "raw.raw_order_items"
+      ],
+      "downstream": [
+        "intermediate.int_order_items_agg",
+        "marts.fct_order_items"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_order_items.sql"
+    },
+    "staging.stg_order_payments": {
+      "name": "stg_order_payments",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "order_id",
+        "payment_type"
+      ],
+      "upstream": [
+        "raw.raw_order_payments"
+      ],
+      "downstream": [
+        "intermediate.int_order_payments_agg"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_order_payments.sql"
+    },
+    "staging.stg_order_reviews": {
+      "name": "stg_order_reviews",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "review_id",
+        "order_id",
+        "review_score"
+      ],
+      "upstream": [
+        "raw.raw_order_reviews"
+      ],
+      "downstream": [
+        "intermediate.int_order_reviews_agg"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_order_reviews.sql"
+    },
+    "staging.stg_orders": {
+      "name": "stg_orders",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "Cleaned orders with timestamps shifted so max purchase date = 2026-11-30 and inverted fulfillment timestamps nulled/flagged.",
+      "columns": [
+        "order_id",
+        "customer_id",
+        "order_status",
+        "order_purchase_timestamp"
+      ],
+      "upstream": [
+        "raw.raw_orders"
+      ],
+      "downstream": [
+        "marts.dim_customers",
+        "marts.fct_order_items",
+        "marts.fct_orders"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_orders.sql"
+    },
+    "staging.stg_products": {
+      "name": "stg_products",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "product_id",
+        "product_category_name_en"
+      ],
+      "upstream": [
+        "raw.raw_category_translation",
+        "raw.raw_products"
+      ],
+      "downstream": [
+        "marts.dim_products",
+        "marts.fct_order_items"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_products.sql"
+    },
+    "staging.stg_sellers": {
+      "name": "stg_sellers",
+      "schema": "staging",
+      "layer": "staging",
+      "materialized": "view",
+      "description": "",
+      "columns": [
+        "seller_id"
+      ],
+      "upstream": [
+        "raw.raw_sellers"
+      ],
+      "downstream": [
+        "marts.dim_sellers",
+        "marts.fct_order_items"
+      ],
+      "compiled_path": "dbt_project/target/compiled/olist_dw/models/staging/stg_sellers.sql"
+    },
+    "metric.placed_gmv": {
+      "id": "metric.placed_gmv",
+      "type": "metric",
+      "name": "placed_gmv",
+      "display_name": "下单成交额 (Placed GMV)",
+      "base_table": "marts.fct_orders",
+      "metric_type": "additive",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.approved_gmv": {
+      "id": "metric.approved_gmv",
+      "type": "metric",
+      "name": "approved_gmv",
+      "display_name": "支付确认成交额 (Approved GMV)",
+      "base_table": "marts.fct_orders",
+      "metric_type": "additive",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.delivered_gmv": {
+      "id": "metric.delivered_gmv",
+      "type": "metric",
+      "name": "delivered_gmv",
+      "display_name": "实际签收成交额 (Delivered GMV)",
+      "base_table": "marts.fct_orders",
+      "metric_type": "additive",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.seller_ship_late_rate": {
+      "id": "metric.seller_ship_late_rate",
+      "type": "metric",
+      "name": "seller_ship_late_rate",
+      "display_name": "商户备货延误率",
+      "base_table": "marts.fct_orders",
+      "metric_type": "ratio",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.delivery_late_rate": {
+      "id": "metric.delivery_late_rate",
+      "type": "metric",
+      "name": "delivery_late_rate",
+      "display_name": "干线物流延误率",
+      "base_table": "marts.fct_orders",
+      "metric_type": "ratio",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.repeat_purchase_rate": {
+      "id": "metric.repeat_purchase_rate",
+      "type": "metric",
+      "name": "repeat_purchase_rate",
+      "display_name": "客户复购率",
+      "base_table": "marts.dim_customers",
+      "metric_type": "ratio",
+      "granularity": "customer_unique_id",
+      "is_custom": false
+    },
+    "metric.perfect_order_rate": {
+      "id": "metric.perfect_order_rate",
+      "type": "metric",
+      "name": "perfect_order_rate",
+      "display_name": "完美订单率",
+      "base_table": "marts.fct_orders",
+      "metric_type": "ratio",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.seller_high_risk_rate": {
+      "id": "metric.seller_high_risk_rate",
+      "type": "metric",
+      "name": "seller_high_risk_rate",
+      "display_name": "高风险授信商户占比",
+      "base_table": "marts.mart_seller_credit_health",
+      "metric_type": "ratio",
+      "granularity": "seller_month",
+      "is_custom": false
+    },
+    "metric.seller_cancel_rate": {
+      "id": "metric.seller_cancel_rate",
+      "type": "metric",
+      "name": "seller_cancel_rate",
+      "display_name": "商户订单取消率",
+      "base_table": "marts.mart_seller_credit_health",
+      "metric_type": "ratio",
+      "granularity": "seller_month",
+      "is_custom": false
+    },
+    "metric.seller_one_star_rate": {
+      "id": "metric.seller_one_star_rate",
+      "type": "metric",
+      "name": "seller_one_star_rate",
+      "display_name": "商户1星差评率",
+      "base_table": "marts.mart_seller_credit_health",
+      "metric_type": "ratio",
+      "granularity": "seller_month",
+      "is_custom": false
+    }
+  },
+  "edges": [
+    {
+      "source": "intermediate.int_order_items_agg",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "intermediate.int_order_payments_agg",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "intermediate.int_order_reviews_agg",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "intermediate.int_seller_funnel",
+      "target": "marts.dim_sellers"
+    },
+    {
+      "source": "marts.dim_products",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "marts.dim_sellers",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "marts.dim_sellers",
+      "target": "marts.mart_seller_credit_health"
+    },
+    {
+      "source": "marts.fct_order_items",
+      "target": "marts.mart_seller_credit_health"
+    },
+    {
+      "source": "marts.fct_orders",
+      "target": "marts.mart_monthly_business_kpis"
+    },
+    {
+      "source": "marts.fct_orders",
+      "target": "marts.mart_seller_credit_health"
+    },
+    {
+      "source": "raw.raw_category_translation",
+      "target": "staging.stg_products"
+    },
+    {
+      "source": "raw.raw_closed_deals",
+      "target": "staging.stg_closed_deals"
+    },
+    {
+      "source": "raw.raw_customers",
+      "target": "staging.stg_customers"
+    },
+    {
+      "source": "raw.raw_geolocation",
+      "target": "staging.stg_geolocation"
+    },
+    {
+      "source": "raw.raw_marketing_qualified_leads",
+      "target": "staging.stg_marketing_qualified_leads"
+    },
+    {
+      "source": "raw.raw_order_items",
+      "target": "staging.stg_order_items"
+    },
+    {
+      "source": "raw.raw_order_payments",
+      "target": "staging.stg_order_payments"
+    },
+    {
+      "source": "raw.raw_order_reviews",
+      "target": "staging.stg_order_reviews"
+    },
+    {
+      "source": "raw.raw_orders",
+      "target": "staging.stg_orders"
+    },
+    {
+      "source": "raw.raw_products",
+      "target": "staging.stg_products"
+    },
+    {
+      "source": "raw.raw_sellers",
+      "target": "staging.stg_sellers"
+    },
+    {
+      "source": "staging.stg_closed_deals",
+      "target": "intermediate.int_seller_funnel"
+    },
+    {
+      "source": "staging.stg_customers",
+      "target": "marts.dim_customers"
+    },
+    {
+      "source": "staging.stg_customers",
+      "target": "marts.fct_order_items"
+    },
+    {
+      "source": "staging.stg_customers",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "staging.stg_geolocation",
+      "target": "marts.dim_geolocation"
+    },
+    {
+      "source": "staging.stg_geolocation",
+      "target": "marts.dim_sellers"
+    },
+    {
+      "source": "staging.stg_marketing_qualified_leads",
+      "target": "intermediate.int_seller_funnel"
+    },
+    {
+      "source": "staging.stg_order_items",
+      "target": "intermediate.int_order_items_agg"
+    },
+    {
+      "source": "staging.stg_order_items",
+      "target": "marts.fct_order_items"
+    },
+    {
+      "source": "staging.stg_order_payments",
+      "target": "intermediate.int_order_payments_agg"
+    },
+    {
+      "source": "staging.stg_order_reviews",
+      "target": "intermediate.int_order_reviews_agg"
+    },
+    {
+      "source": "staging.stg_orders",
+      "target": "marts.dim_customers"
+    },
+    {
+      "source": "staging.stg_orders",
+      "target": "marts.fct_order_items"
+    },
+    {
+      "source": "staging.stg_orders",
+      "target": "marts.fct_orders"
+    },
+    {
+      "source": "staging.stg_products",
+      "target": "marts.dim_products"
+    },
+    {
+      "source": "staging.stg_products",
+      "target": "marts.fct_order_items"
+    },
+    {
+      "source": "staging.stg_sellers",
+      "target": "marts.dim_sellers"
+    },
+    {
+      "source": "staging.stg_sellers",
+      "target": "marts.fct_order_items"
+    },
+    {
+      "source": "marts.fct_orders.placed_gmv",
+      "source_table": "marts.fct_orders",
+      "source_column": "placed_gmv",
+      "target": "metric.placed_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.placed_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.placed_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_purchase_month",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_purchase_month",
+      "target": "metric.placed_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.approved_gmv",
+      "source_table": "marts.fct_orders",
+      "source_column": "approved_gmv",
+      "target": "metric.approved_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.approved_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.approved_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_payment_type",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_payment_type",
+      "target": "metric.approved_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_purchase_month",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_purchase_month",
+      "target": "metric.approved_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.delivered_gmv",
+      "source_table": "marts.fct_orders",
+      "source_column": "delivered_gmv",
+      "target": "metric.delivered_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.delivered_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.delivered_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_purchase_month",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_purchase_month",
+      "target": "metric.delivered_gmv",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_seller_ship_late",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_seller_ship_late",
+      "target": "metric.seller_ship_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_seller_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_seller_state",
+      "target": "metric.seller_ship_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.seller_ship_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_purchase_month",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_purchase_month",
+      "target": "metric.seller_ship_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_delivery_late",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_delivery_late",
+      "target": "metric.delivery_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_delivered",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_delivered",
+      "target": "metric.delivery_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.delivery_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_seller_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_seller_state",
+      "target": "metric.delivery_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_purchase_month",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_purchase_month",
+      "target": "metric.delivery_late_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.dim_customers.is_repeat_customer",
+      "source_table": "marts.dim_customers",
+      "source_column": "is_repeat_customer",
+      "target": "metric.repeat_purchase_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.dim_customers.customer_state",
+      "source_table": "marts.dim_customers",
+      "source_column": "customer_state",
+      "target": "metric.repeat_purchase_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_perfect_order",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_perfect_order",
+      "target": "metric.perfect_order_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.perfect_order_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.perfect_order_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_purchase_month",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_purchase_month",
+      "target": "metric.perfect_order_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.credit_risk_tier",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "credit_risk_tier",
+      "target": "metric.seller_high_risk_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.seller_state",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "seller_state",
+      "target": "metric.seller_high_risk_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.business_segment",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "business_segment",
+      "target": "metric.seller_high_risk_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.order_purchase_month",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "order_purchase_month",
+      "target": "metric.seller_high_risk_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.canceled_orders_count",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "canceled_orders_count",
+      "target": "metric.seller_cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.active_orders_count",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "active_orders_count",
+      "target": "metric.seller_cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.seller_state",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "seller_state",
+      "target": "metric.seller_cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.credit_risk_tier",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "credit_risk_tier",
+      "target": "metric.seller_cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.order_purchase_month",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "order_purchase_month",
+      "target": "metric.seller_cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.one_star_orders_count",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "one_star_orders_count",
+      "target": "metric.seller_one_star_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.active_orders_count",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "active_orders_count",
+      "target": "metric.seller_one_star_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.seller_state",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "seller_state",
+      "target": "metric.seller_one_star_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.credit_risk_tier",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "credit_risk_tier",
+      "target": "metric.seller_one_star_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.mart_seller_credit_health.order_purchase_month",
+      "source_table": "marts.mart_seller_credit_health",
+      "source_column": "order_purchase_month",
+      "target": "metric.seller_one_star_rate",
+      "relationship": "metric_dependency"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+[project]
+name = "olist-data-agent"
+version = "0.1.0"
+description = "Olist E-Commerce & Supply Chain Credit Data Warehouse + Self-Evolving MCP Data Agent"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb>=1.1.0",
+    "dbt-core>=1.8.0",
+    "dbt-duckdb>=1.8.0",
+    "sqlglot>=25.0.0",
+    "fastmcp>=2.0.0",
+    "mcp>=1.0.0",
+    "pydantic>=2.7.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "streamlit>=1.39.0",
+    "plotly>=5.24.0",
+    "openai>=1.50.0",
+    "pandas>=2.2.0",
+    "pyyaml>=6.0.0",
+    "httpx>=0.27.0",
+    "python-dotenv>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]

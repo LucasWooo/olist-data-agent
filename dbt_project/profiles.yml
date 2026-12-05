@@ -1,0 +1,8 @@
+olist_dw:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('OLIST_DW_PATH', '../data/warehouse/olist_dw.duckdb') }}"
+      threads: 4
+      extensions: []

@@ -1,0 +1,1173 @@
+{
+  "version": "1.0",
+  "tables": {
+    "marts.dim_customers": {
+      "role": "dimension",
+      "row_count": 96096,
+      "primary_key": "customer_unique_id",
+      "foreign_keys": [],
+      "time_columns": [
+        "first_order_at",
+        "last_order_at"
+      ],
+      "enum_columns": [
+        "total_orders",
+        "delivered_orders",
+        "is_repeat_customer"
+      ]
+    },
+    "marts.dim_geolocation": {
+      "role": "dimension",
+      "row_count": 19015,
+      "primary_key": "geolocation_zip_code_prefix",
+      "foreign_keys": [],
+      "time_columns": [],
+      "enum_columns": []
+    },
+    "marts.dim_products": {
+      "role": "dimension",
+      "row_count": 32951,
+      "primary_key": "product_id",
+      "foreign_keys": [],
+      "time_columns": [],
+      "enum_columns": [
+        "product_photos_qty"
+      ]
+    },
+    "marts.dim_sellers": {
+      "role": "dimension",
+      "row_count": 3095,
+      "primary_key": "seller_id",
+      "foreign_keys": [],
+      "time_columns": [
+        "first_contact_date",
+        "won_date"
+      ],
+      "enum_columns": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "lead_type",
+        "lead_behaviour_profile",
+        "has_company",
+        "has_gtin",
+        "average_stock",
+        "business_type",
+        "declared_monthly_revenue"
+      ]
+    },
+    "marts.fct_order_items": {
+      "role": "fact",
+      "row_count": 112650,
+      "primary_key": null,
+      "foreign_keys": [
+        {
+          "column": "order_id",
+          "references_table": "marts.fct_orders",
+          "references_column": "order_id",
+          "confidence": "high"
+        },
+        {
+          "column": "product_id",
+          "references_table": "marts.dim_products",
+          "references_column": "product_id",
+          "confidence": "high"
+        },
+        {
+          "column": "seller_id",
+          "references_table": "marts.dim_sellers",
+          "references_column": "seller_id",
+          "confidence": "high"
+        },
+        {
+          "column": "customer_id",
+          "references_table": "marts.fct_orders",
+          "references_column": "customer_id",
+          "confidence": "high"
+        },
+        {
+          "column": "customer_unique_id",
+          "references_table": "marts.dim_customers",
+          "references_column": "customer_unique_id",
+          "confidence": "high"
+        }
+      ],
+      "time_columns": [
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "shipping_limit_date"
+      ],
+      "enum_columns": [
+        "order_status",
+        "is_seller_ship_late"
+      ]
+    },
+    "marts.fct_orders": {
+      "role": "fact",
+      "row_count": 99441,
+      "primary_key": "order_id",
+      "foreign_keys": [
+        {
+          "column": "customer_unique_id",
+          "references_table": "marts.dim_customers",
+          "references_column": "customer_unique_id",
+          "confidence": "high"
+        }
+      ],
+      "time_columns": [
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ],
+      "enum_columns": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order"
+      ]
+    },
+    "marts.mart_monthly_business_kpis": {
+      "role": "fact",
+      "row_count": 11848,
+      "primary_key": null,
+      "foreign_keys": [],
+      "time_columns": [
+        "order_purchase_month"
+      ],
+      "enum_columns": [
+        "canceled_orders"
+      ]
+    },
+    "marts.mart_seller_credit_health": {
+      "role": "fact",
+      "row_count": 16662,
+      "primary_key": null,
+      "foreign_keys": [
+        {
+          "column": "seller_id",
+          "references_table": "marts.dim_sellers",
+          "references_column": "seller_id",
+          "confidence": "high"
+        }
+      ],
+      "time_columns": [
+        "order_purchase_month"
+      ],
+      "enum_columns": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier"
+      ]
+    }
+  },
+  "metrics": [
+    {
+      "name": "order_items_count",
+      "display_name": "Order Items Count",
+      "synonyms": [
+        "order_items count",
+        "number of order_items"
+      ],
+      "sql_expression": "COUNT(*)",
+      "base_table": "marts.fct_order_items",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "is_seller_ship_late",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_price",
+      "display_name": "Total Price",
+      "synonyms": [
+        "sum of price",
+        "total price"
+      ],
+      "sql_expression": "SUM(price)",
+      "base_table": "marts.fct_order_items",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "is_seller_ship_late",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_freight_value",
+      "display_name": "Total Freight Value",
+      "synonyms": [
+        "sum of freight_value",
+        "total freight_value"
+      ],
+      "sql_expression": "SUM(freight_value)",
+      "base_table": "marts.fct_order_items",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "is_seller_ship_late",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_total_item_value",
+      "display_name": "Total Total Item Value",
+      "synonyms": [
+        "sum of total_item_value",
+        "total total_item_value"
+      ],
+      "sql_expression": "SUM(total_item_value)",
+      "base_table": "marts.fct_order_items",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "is_seller_ship_late",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "shipping_limit_date"
+      ]
+    },
+    {
+      "name": "orders_count",
+      "display_name": "Orders Count",
+      "synonyms": [
+        "orders count",
+        "number of orders"
+      ],
+      "sql_expression": "COUNT(*)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order_id",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_items_count",
+      "display_name": "Total Items Count",
+      "synonyms": [
+        "sum of items_count",
+        "total items_count"
+      ],
+      "sql_expression": "SUM(items_count)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order_id",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_distinct_products_count",
+      "display_name": "Total Distinct Products Count",
+      "synonyms": [
+        "sum of distinct_products_count",
+        "total distinct_products_count"
+      ],
+      "sql_expression": "SUM(distinct_products_count)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order_id",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_distinct_sellers_count",
+      "display_name": "Total Distinct Sellers Count",
+      "synonyms": [
+        "sum of distinct_sellers_count",
+        "total distinct_sellers_count"
+      ],
+      "sql_expression": "SUM(distinct_sellers_count)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order_id",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_total_payment_value",
+      "display_name": "Total Total Payment Value",
+      "synonyms": [
+        "sum of total_payment_value",
+        "total total_payment_value"
+      ],
+      "sql_expression": "SUM(total_payment_value)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order_id",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ]
+    },
+    {
+      "name": "total_max_payment_installments",
+      "display_name": "Total Max Payment Installments",
+      "synonyms": [
+        "sum of max_payment_installments",
+        "total max_payment_installments"
+      ],
+      "sql_expression": "SUM(max_payment_installments)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order_id",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "order_status",
+        "has_timestamp_anomaly",
+        "items_count",
+        "distinct_products_count",
+        "distinct_sellers_count",
+        "is_mixed_payment",
+        "primary_payment_type",
+        "is_high_installment",
+        "avg_review_score",
+        "min_review_score",
+        "has_one_star_review",
+        "is_delivered",
+        "is_canceled",
+        "is_seller_ship_late",
+        "is_delivery_late",
+        "is_perfect_order",
+        "order_purchase_timestamp",
+        "order_purchase_date",
+        "order_purchase_month",
+        "order_approved_at",
+        "order_delivered_carrier_date",
+        "order_delivered_customer_date",
+        "order_estimated_delivery_date",
+        "min_shipping_limit_date"
+      ]
+    },
+    {
+      "name": "monthly_business_kpis_count",
+      "display_name": "Monthly Business Kpis Count",
+      "synonyms": [
+        "monthly_business_kpis count",
+        "number of monthly_business_kpis"
+      ],
+      "sql_expression": "COUNT(*)",
+      "base_table": "marts.mart_monthly_business_kpis",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "canceled_orders",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_total_orders",
+      "display_name": "Total Total Orders",
+      "synonyms": [
+        "sum of total_orders",
+        "total total_orders"
+      ],
+      "sql_expression": "SUM(total_orders)",
+      "base_table": "marts.mart_monthly_business_kpis",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "canceled_orders",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_delivered_orders",
+      "display_name": "Total Delivered Orders",
+      "synonyms": [
+        "sum of delivered_orders",
+        "total delivered_orders"
+      ],
+      "sql_expression": "SUM(delivered_orders)",
+      "base_table": "marts.mart_monthly_business_kpis",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "canceled_orders",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_canceled_orders",
+      "display_name": "Total Canceled Orders",
+      "synonyms": [
+        "sum of canceled_orders",
+        "total canceled_orders"
+      ],
+      "sql_expression": "SUM(canceled_orders)",
+      "base_table": "marts.mart_monthly_business_kpis",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "canceled_orders",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_perfect_orders",
+      "display_name": "Total Perfect Orders",
+      "synonyms": [
+        "sum of perfect_orders",
+        "total perfect_orders"
+      ],
+      "sql_expression": "SUM(perfect_orders)",
+      "base_table": "marts.mart_monthly_business_kpis",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "canceled_orders",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_unique_customers",
+      "display_name": "Total Unique Customers",
+      "synonyms": [
+        "sum of unique_customers",
+        "total unique_customers"
+      ],
+      "sql_expression": "SUM(unique_customers)",
+      "base_table": "marts.mart_monthly_business_kpis",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "canceled_orders",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "seller_credit_health_count",
+      "display_name": "Seller Credit Health Count",
+      "synonyms": [
+        "seller_credit_health count",
+        "number of seller_credit_health"
+      ],
+      "sql_expression": "COUNT(*)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_declared_monthly_revenue",
+      "display_name": "Total Declared Monthly Revenue",
+      "synonyms": [
+        "sum of declared_monthly_revenue",
+        "total declared_monthly_revenue"
+      ],
+      "sql_expression": "SUM(declared_monthly_revenue)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_active_orders_count",
+      "display_name": "Total Active Orders Count",
+      "synonyms": [
+        "sum of active_orders_count",
+        "total active_orders_count"
+      ],
+      "sql_expression": "SUM(active_orders_count)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_items_sold_count",
+      "display_name": "Total Items Sold Count",
+      "synonyms": [
+        "sum of items_sold_count",
+        "total items_sold_count"
+      ],
+      "sql_expression": "SUM(items_sold_count)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_monthly_gmv",
+      "display_name": "Total Monthly Gmv",
+      "synonyms": [
+        "sum of monthly_gmv",
+        "total monthly_gmv"
+      ],
+      "sql_expression": "SUM(monthly_gmv)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "total_canceled_orders_count",
+      "display_name": "Total Canceled Orders Count",
+      "synonyms": [
+        "sum of canceled_orders_count",
+        "total canceled_orders_count"
+      ],
+      "sql_expression": "SUM(canceled_orders_count)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "row",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "is_funnel_acquired",
+        "funnel_origin",
+        "declared_monthly_revenue",
+        "canceled_orders_count",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ]
+    },
+    {
+      "name": "placed_gmv",
+      "display_name": "下单成交额 (Placed GMV)",
+      "synonyms": [
+        "下单成交额",
+        "下单GMV",
+        "placed gmv",
+        "成交额",
+        "GMV"
+      ],
+      "description": "All placed orders item price + freight total regardless of cancellation.",
+      "sql_expression": "SUM(placed_gmv)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "placed_gmv"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "approved_gmv",
+      "display_name": "支付确认成交额 (Approved GMV)",
+      "synonyms": [
+        "支付确认成交额",
+        "支付GMV",
+        "approved gmv",
+        "成交额",
+        "GMV"
+      ],
+      "description": "GMV for orders with confirmed payment approval.",
+      "sql_expression": "SUM(approved_gmv)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "primary_payment_type",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "approved_gmv"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_payment_type"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "delivered_gmv",
+      "display_name": "实际签收成交额 (Delivered GMV)",
+      "synonyms": [
+        "实际签收成交额",
+        "签收GMV",
+        "delivered gmv",
+        "成交额",
+        "GMV"
+      ],
+      "description": "GMV for orders actually delivered to customers.",
+      "sql_expression": "SUM(delivered_gmv)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "delivered_gmv"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "seller_ship_late_rate",
+      "display_name": "商户备货延误率",
+      "synonyms": [
+        "备货延误率",
+        "发货超时率",
+        "延误率",
+        "seller ship late rate"
+      ],
+      "description": "Share of orders where seller handed over to carrier past shipping_limit_date.",
+      "sql_expression": "SUM(CASE WHEN is_seller_ship_late THEN 1 ELSE 0 END) * 1.0 / COUNT(*)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "primary_seller_state",
+        "primary_product_category_en",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "is_seller_ship_late"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_seller_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "delivery_late_rate",
+      "display_name": "干线物流延误率",
+      "synonyms": [
+        "物流延误率",
+        "干线延误率",
+        "配送延误率",
+        "延误率",
+        "delivery late rate"
+      ],
+      "description": "Share of delivered orders arriving after estimated delivery date.",
+      "sql_expression": "SUM(CASE WHEN is_delivery_late THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END), 0)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_seller_state",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "is_delivery_late"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "is_delivered"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_seller_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "repeat_purchase_rate",
+      "display_name": "客户复购率",
+      "synonyms": [
+        "复购率",
+        "repeat purchase rate",
+        "repurchase rate"
+      ],
+      "description": "Share of unique customers with more than 1 order.",
+      "sql_expression": "SUM(CASE WHEN is_repeat_customer THEN 1 ELSE 0 END) * 1.0 / COUNT(*)",
+      "base_table": "marts.dim_customers",
+      "granularity": "customer_unique_id",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "customer_state"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.dim_customers",
+          "column": "is_repeat_customer"
+        },
+        {
+          "table": "marts.dim_customers",
+          "column": "customer_state"
+        }
+      ]
+    },
+    {
+      "name": "perfect_order_rate",
+      "display_name": "完美订单率",
+      "synonyms": [
+        "完美订单率",
+        "perfect order rate"
+      ],
+      "description": "Share of orders delivered on time with positive reviews and no cancellation.",
+      "sql_expression": "SUM(CASE WHEN is_perfect_order THEN 1 ELSE 0 END) * 1.0 / COUNT(*)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "is_perfect_order"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "seller_high_risk_rate",
+      "display_name": "高风险授信商户占比",
+      "synonyms": [
+        "高风险商户占比",
+        "授信高风险率",
+        "seller high risk rate"
+      ],
+      "description": "Share of active seller-months classified as high_risk credit tier.",
+      "sql_expression": "SUM(CASE WHEN credit_risk_tier = 'high_risk' THEN 1 ELSE 0 END) * 1.0 / COUNT(*)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "seller_month",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "seller_state",
+        "business_segment",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "credit_risk_tier"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "seller_state"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "business_segment"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "seller_cancel_rate",
+      "display_name": "商户订单取消率",
+      "synonyms": [
+        "商户取消率",
+        "取消率",
+        "seller cancel rate"
+      ],
+      "description": "Canceled orders divided by active orders across seller months.",
+      "sql_expression": "SUM(canceled_orders_count) * 1.0 / NULLIF(SUM(active_orders_count), 0)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "seller_month",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "seller_state",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "canceled_orders_count"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "active_orders_count"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "seller_state"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "credit_risk_tier"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "order_purchase_month"
+        }
+      ]
+    },
+    {
+      "name": "seller_one_star_rate",
+      "display_name": "商户1星差评率",
+      "synonyms": [
+        "1星差评率",
+        "差评率",
+        "one star rate"
+      ],
+      "description": "One-star review orders divided by active orders across seller months.",
+      "sql_expression": "SUM(one_star_orders_count) * 1.0 / NULLIF(SUM(active_orders_count), 0)",
+      "base_table": "marts.mart_seller_credit_health",
+      "granularity": "seller_month",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "seller_state",
+        "credit_risk_tier",
+        "order_purchase_month"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "one_star_orders_count"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "active_orders_count"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "seller_state"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "credit_risk_tier"
+        },
+        {
+          "table": "marts.mart_seller_credit_health",
+          "column": "order_purchase_month"
+        }
+      ]
+    }
+  ],
+  "granularity_rules": [
+    {
+      "left_grain": "order_item",
+      "right_grain": "payment_installment",
+      "reason": "Direct join between order items and payment installments causes many-to-many fan-out.",
+      "suggestion": "Use marts.fct_orders or pre-aggregate payments by order_id in a CTE before joining."
+    },
+    {
+      "left_grain": "order_item",
+      "right_grain": "order_review",
+      "reason": "Direct join between order items and order reviews causes many-to-many fan-out.",
+      "suggestion": "Pre-aggregate reviews by order_id in a CTE before joining."
+    },
+    {
+      "left_grain": "payment_installment",
+      "right_grain": "order_review",
+      "reason": "Direct join between payment installments and order reviews causes many-to-many fan-out.",
+      "suggestion": "Pre-aggregate at least one side by order_id in a CTE before joining."
+    }
+  ],
+  "table_grains": {
+    "marts.fct_order_items": "order_item",
+    "fct_order_items": "order_item",
+    "staging.stg_order_items": "order_item",
+    "stg_order_items": "order_item",
+    "raw.raw_order_items": "order_item",
+    "raw_order_items": "order_item",
+    "staging.stg_order_payments": "payment_installment",
+    "stg_order_payments": "payment_installment",
+    "raw.raw_order_payments": "payment_installment",
+    "raw_order_payments": "payment_installment",
+    "staging.stg_order_reviews": "order_review",
+    "stg_order_reviews": "order_review",
+    "raw.raw_order_reviews": "order_review",
+    "raw_order_reviews": "order_review",
+    "marts.fct_orders": "order",
+    "fct_orders": "order"
+  }
+}

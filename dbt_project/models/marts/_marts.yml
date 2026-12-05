@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: dim_customers
+    columns:
+      - name: customer_unique_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_products
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_sellers
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_geolocation
+    columns:
+      - name: geolocation_zip_code_prefix
+        tests:
+          - unique
+          - not_null
+
+  - name: fct_orders
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: customer_unique_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_unique_id
+      - name: order_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["delivered", "shipped", "canceled", "unavailable", "invoiced", "processing", "created", "approved"]
+      - name: placed_gmv
+        tests:
+          - not_null
+      - name: approved_gmv
+        tests:
+          - not_null
+      - name: delivered_gmv
+        tests:
+          - not_null
+
+  - name: fct_order_items
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: seller_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+
+  - name: mart_monthly_business_kpis
+    columns:
+      - name: order_purchase_month
+        tests:
+          - not_null
+      - name: customer_state
+        tests:
+          - not_null
+      - name: product_category_name_en
+        tests:
+          - not_null
+
+  - name: mart_seller_credit_health
+    columns:
+      - name: order_purchase_month
+        tests:
+          - not_null
+      - name: seller_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+      - name: credit_risk_tier
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["low_risk", "medium_risk", "high_risk"]

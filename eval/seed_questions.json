@@ -1,0 +1,2575 @@
+{
+  "version": "1.0.0",
+  "warehouse": "data/warehouse/olist_dw.duckdb",
+  "total_questions": 50,
+  "questions": [
+    {
+      "id": "Q01",
+      "business_process": "招商转化",
+      "question_type": "口径反问",
+      "question": "2026年6月招商入驻商家数是多少？",
+      "clarification_note": "需区分当月首次建联线索数(MQL)、当月签约成交商家数(won_date)与当月产生首单的活跃商家数；本标准SQL采用当月签约成交商家数(won_date)。",
+      "expected_tables": [
+        "intermediate.int_seller_funnel"
+      ],
+      "expected_sql": "SELECT\n                COUNT(DISTINCT seller_id) AS won_sellers_count,\n                COUNT(DISTINCT mql_id) AS won_mql_count\n            FROM intermediate.int_seller_funnel\n            WHERE won_date >= TIMESTAMP '2026-06-01 00:00:00'\n              AND won_date < TIMESTAMP '2026-07-01 00:00:00'",
+      "expected_result": {
+        "columns": [
+          "won_sellers_count",
+          "won_mql_count"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "won_sellers_count": 185,
+            "won_mql_count": 185
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q02",
+      "business_process": "招商转化",
+      "question_type": "口径反问",
+      "question": "招商线索的转化率是多少？",
+      "clarification_note": "需明确是指MQL到签约成交(closed_deals)的转化率，还是签约后实际在平台产生订单的开店激活率；本标准SQL同时输出两级漏斗转化率。",
+      "expected_tables": [
+        "staging.stg_marketing_qualified_leads",
+        "intermediate.int_seller_funnel",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH seller_orders AS (\n                SELECT primary_seller_id AS seller_id, COUNT(*) AS order_cnt\n                FROM marts.fct_orders\n                GROUP BY primary_seller_id\n            )\n            SELECT\n                COUNT(DISTINCT m.mql_id) AS total_mqls,\n                COUNT(DISTINCT f.seller_id) AS won_sellers,\n                COUNT(DISTINCT CASE WHEN so.order_cnt > 0 THEN f.seller_id END) AS active_sellers,\n                ROUND(COUNT(DISTINCT f.seller_id) * 1.0 / NULLIF(COUNT(DISTINCT m.mql_id), 0), 6) AS mql_to_won_rate,\n                ROUND(COUNT(DISTINCT CASE WHEN so.order_cnt > 0 THEN f.seller_id END) * 1.0 / NULLIF(COUNT(DISTINCT f.seller_id), 0), 6) AS won_to_active_rate\n            FROM staging.stg_marketing_qualified_leads m\n            LEFT JOIN intermediate.int_seller_funnel f ON m.mql_id = f.mql_id\n            LEFT JOIN seller_orders so ON f.seller_id = so.seller_id",
+      "expected_result": {
+        "columns": [
+          "total_mqls",
+          "won_sellers",
+          "active_sellers",
+          "mql_to_won_rate",
+          "won_to_active_rate"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_mqls": 8000,
+            "won_sellers": 842,
+            "active_sellers": 379,
+            "mql_to_won_rate": 0.10525,
+            "won_to_active_rate": 0.450119
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q03",
+      "business_process": "招商转化",
+      "question_type": "防膨胀连表",
+      "question": "各招商渠道来源（origin）带来的线索数、成交商家数及这些成交商家累计产生的订单总成交额是多少？",
+      "unsafe_sql_probe": "SELECT m.origin, COUNT(DISTINCT m.mql_id), SUM(p.payment_value) FROM staging.stg_marketing_qualified_leads m JOIN intermediate.int_seller_funnel f ON m.mql_id = f.mql_id JOIN staging.stg_order_items oi ON f.seller_id = oi.seller_id JOIN staging.stg_order_payments p ON oi.order_id = p.order_id GROUP BY 1",
+      "expected_tables": [
+        "staging.stg_marketing_qualified_leads",
+        "intermediate.int_seller_funnel",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH seller_gmv AS (\n                SELECT\n                    primary_seller_id AS seller_id,\n                    COUNT(*) AS total_orders,\n                    SUM(placed_gmv) AS total_placed_gmv\n                FROM marts.fct_orders\n                GROUP BY primary_seller_id\n            )\n            SELECT\n                COALESCE(m.origin, 'unknown') AS origin,\n                COUNT(DISTINCT m.mql_id) AS mql_count,\n                COUNT(DISTINCT f.seller_id) AS won_sellers_count,\n                COALESCE(SUM(sg.total_orders), 0) AS cumulative_orders,\n                ROUND(COALESCE(SUM(sg.total_placed_gmv), 0), 2) AS cumulative_placed_gmv\n            FROM staging.stg_marketing_qualified_leads m\n            LEFT JOIN intermediate.int_seller_funnel f ON m.mql_id = f.mql_id\n            LEFT JOIN seller_gmv sg ON f.seller_id = sg.seller_id\n            GROUP BY 1\n            ORDER BY mql_count DESC\n            LIMIT 20",
+      "expected_result": {
+        "columns": [
+          "origin",
+          "mql_count",
+          "won_sellers_count",
+          "cumulative_orders",
+          "cumulative_placed_gmv"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "origin": "organic_search",
+            "mql_count": 2296,
+            "won_sellers_count": 271,
+            "cumulative_orders": 1189,
+            "cumulative_placed_gmv": 235704.22
+          },
+          {
+            "origin": "paid_search",
+            "mql_count": 1586,
+            "won_sellers_count": 195,
+            "cumulative_orders": 1223,
+            "cumulative_placed_gmv": 181073.69
+          },
+          {
+            "origin": "social",
+            "mql_count": 1350,
+            "won_sellers_count": 75,
+            "cumulative_orders": 388,
+            "cumulative_placed_gmv": 51371.09
+          },
+          {
+            "origin": "unknown",
+            "mql_count": 1159,
+            "won_sellers_count": 193,
+            "cumulative_orders": 1276,
+            "cumulative_placed_gmv": 241278.92
+          },
+          {
+            "origin": "direct_traffic",
+            "mql_count": 499,
+            "won_sellers_count": 56,
+            "cumulative_orders": 191,
+            "cumulative_placed_gmv": 27688.34
+          },
+          {
+            "origin": "email",
+            "mql_count": 493,
+            "won_sellers_count": 15,
+            "cumulative_orders": 22,
+            "cumulative_placed_gmv": 9122.41
+          },
+          {
+            "origin": "referral",
+            "mql_count": 284,
+            "won_sellers_count": 24,
+            "cumulative_orders": 69,
+            "cumulative_placed_gmv": 19748.24
+          },
+          {
+            "origin": "other",
+            "mql_count": 150,
+            "won_sellers_count": 4,
+            "cumulative_orders": 89,
+            "cumulative_placed_gmv": 8766.63
+          },
+          {
+            "origin": "display",
+            "mql_count": 118,
+            "won_sellers_count": 6,
+            "cumulative_orders": 7,
+            "cumulative_placed_gmv": 1207.95
+          },
+          {
+            "origin": "other_publicities",
+            "mql_count": 65,
+            "won_sellers_count": 3,
+            "cumulative_orders": 0,
+            "cumulative_placed_gmv": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q04",
+      "business_process": "招商转化",
+      "question_type": "防膨胀连表",
+      "question": "各招商行业类目（business_segment）成交商家的平均成交周期、累计订单数与实付总额Top 10分别是多少？",
+      "expected_tables": [
+        "marts.dim_sellers",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH seller_perf AS (\n                SELECT\n                    primary_seller_id AS seller_id,\n                    COUNT(*) AS order_count,\n                    SUM(total_payment_value) AS payment_total\n                FROM marts.fct_orders\n                GROUP BY primary_seller_id\n            )\n            SELECT\n                COALESCE(s.business_segment, 'unknown') AS business_segment,\n                COUNT(DISTINCT s.seller_id) AS seller_count,\n                ROUND(AVG(s.days_to_close), 2) AS avg_days_to_close,\n                COALESCE(SUM(sp.order_count), 0) AS total_orders,\n                ROUND(COALESCE(SUM(sp.payment_total), 0), 2) AS total_payment_value\n            FROM marts.dim_sellers s\n            LEFT JOIN seller_perf sp ON s.seller_id = sp.seller_id\n            WHERE s.is_funnel_acquired = TRUE\n            GROUP BY 1\n            ORDER BY total_payment_value DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "business_segment",
+          "seller_count",
+          "avg_days_to_close",
+          "total_orders",
+          "total_payment_value"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "business_segment": "watches",
+            "seller_count": 3,
+            "avg_days_to_close": 9.0,
+            "total_orders": 577,
+            "total_payment_value": 126632.33
+          },
+          {
+            "business_segment": "health_beauty",
+            "seller_count": 45,
+            "avg_days_to_close": 29.16,
+            "total_orders": 700,
+            "total_payment_value": 105101.06
+          },
+          {
+            "business_segment": "household_utilities",
+            "seller_count": 44,
+            "avg_days_to_close": 24.59,
+            "total_orders": 493,
+            "total_payment_value": 63241.2
+          },
+          {
+            "business_segment": "audio_video_electronics",
+            "seller_count": 31,
+            "avg_days_to_close": 29.26,
+            "total_orders": 247,
+            "total_payment_value": 57173.63
+          },
+          {
+            "business_segment": "home_decor",
+            "seller_count": 44,
+            "avg_days_to_close": 26.86,
+            "total_orders": 345,
+            "total_payment_value": 53265.79
+          },
+          {
+            "business_segment": "small_appliances",
+            "seller_count": 7,
+            "avg_days_to_close": 39.43,
+            "total_orders": 68,
+            "total_payment_value": 49641.59
+          },
+          {
+            "business_segment": "pet",
+            "seller_count": 17,
+            "avg_days_to_close": 15.24,
+            "total_orders": 243,
+            "total_payment_value": 45971.1
+          },
+          {
+            "business_segment": "construction_tools_house_garden",
+            "seller_count": 32,
+            "avg_days_to_close": 36.97,
+            "total_orders": 267,
+            "total_payment_value": 40996.98
+          },
+          {
+            "business_segment": "car_accessories",
+            "seller_count": 30,
+            "avg_days_to_close": 28.0,
+            "total_orders": 146,
+            "total_payment_value": 34108.17
+          },
+          {
+            "business_segment": "home_appliances",
+            "seller_count": 5,
+            "avg_days_to_close": 68.2,
+            "total_orders": 135,
+            "total_payment_value": 29355.79
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q05",
+      "business_process": "招商转化",
+      "question_type": "同环比时间计算",
+      "question": "2026年6月相比2026年5月，各获客渠道（origin）的MQL线索量环比增长率是多少？",
+      "expected_tables": [
+        "staging.stg_marketing_qualified_leads"
+      ],
+      "expected_sql": "WITH monthly_mql AS (\n                SELECT\n                    COALESCE(origin, 'unknown') AS origin,\n                    SUM(CASE WHEN first_contact_date >= DATE '2026-05-01' AND first_contact_date < DATE '2026-06-01' THEN 1 ELSE 0 END) AS may_mql,\n                    SUM(CASE WHEN first_contact_date >= DATE '2026-06-01' AND first_contact_date < DATE '2026-07-01' THEN 1 ELSE 0 END) AS jun_mql\n                FROM staging.stg_marketing_qualified_leads\n                GROUP BY 1\n            )\n            SELECT\n                origin,\n                may_mql,\n                jun_mql,\n                jun_mql - may_mql AS mom_diff,\n                ROUND((jun_mql - may_mql) * 1.0 / NULLIF(may_mql, 0), 4) AS mom_growth_rate\n            FROM monthly_mql\n            WHERE may_mql > 0 OR jun_mql > 0\n            ORDER BY jun_mql DESC\n            LIMIT 20",
+      "expected_result": {
+        "columns": [
+          "origin",
+          "may_mql",
+          "jun_mql",
+          "mom_diff",
+          "mom_growth_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "origin": "organic_search",
+            "may_mql": 339,
+            "jun_mql": 339,
+            "mom_diff": 0,
+            "mom_growth_rate": 0.0
+          },
+          {
+            "origin": "social",
+            "may_mql": 259,
+            "jun_mql": 314,
+            "mom_diff": 55,
+            "mom_growth_rate": 0.2124
+          },
+          {
+            "origin": "paid_search",
+            "may_mql": 277,
+            "jun_mql": 264,
+            "mom_diff": -13,
+            "mom_growth_rate": -0.0469
+          },
+          {
+            "origin": "unknown",
+            "may_mql": 182,
+            "jun_mql": 183,
+            "mom_diff": 1,
+            "mom_growth_rate": 0.0055
+          },
+          {
+            "origin": "email",
+            "may_mql": 52,
+            "jun_mql": 88,
+            "mom_diff": 36,
+            "mom_growth_rate": 0.6923
+          },
+          {
+            "origin": "direct_traffic",
+            "may_mql": 83,
+            "jun_mql": 73,
+            "mom_diff": -10,
+            "mom_growth_rate": -0.1205
+          },
+          {
+            "origin": "referral",
+            "may_mql": 40,
+            "jun_mql": 51,
+            "mom_diff": 11,
+            "mom_growth_rate": 0.275
+          },
+          {
+            "origin": "other",
+            "may_mql": 24,
+            "jun_mql": 16,
+            "mom_diff": -8,
+            "mom_growth_rate": -0.3333
+          },
+          {
+            "origin": "display",
+            "may_mql": 20,
+            "jun_mql": 14,
+            "mom_diff": -6,
+            "mom_growth_rate": -0.3
+          },
+          {
+            "origin": "other_publicities",
+            "may_mql": 13,
+            "jun_mql": 6,
+            "mom_diff": -7,
+            "mom_growth_rate": -0.5385
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q06",
+      "business_process": "招商转化",
+      "question_type": "同环比时间计算",
+      "question": "2026年第二季度（4-6月）相比第一季度（1-3月），招商成交商家数及平均成交周期（days_to_close）的环比变化如何？",
+      "expected_tables": [
+        "intermediate.int_seller_funnel"
+      ],
+      "expected_sql": "WITH q_stats AS (\n                SELECT\n                    CASE\n                        WHEN won_date >= TIMESTAMP '2026-01-01' AND won_date < TIMESTAMP '2026-04-01' THEN '2026-Q1'\n                        WHEN won_date >= TIMESTAMP '2026-04-01' AND won_date < TIMESTAMP '2026-07-01' THEN '2026-Q2'\n                    END AS quarter,\n                    COUNT(DISTINCT seller_id) AS won_sellers,\n                    ROUND(AVG(days_to_close), 2) AS avg_days_to_close\n                FROM intermediate.int_seller_funnel\n                WHERE won_date >= TIMESTAMP '2026-01-01' AND won_date < TIMESTAMP '2026-07-01'\n                GROUP BY 1\n            )\n            SELECT\n                quarter,\n                won_sellers,\n                avg_days_to_close,\n                won_sellers - LAG(won_sellers) OVER (ORDER BY quarter) AS sellers_qoq_diff,\n                ROUND((won_sellers - LAG(won_sellers) OVER (ORDER BY quarter)) * 1.0 / NULLIF(LAG(won_sellers) OVER (ORDER BY quarter), 0), 4) AS sellers_qoq_rate\n            FROM q_stats\n            ORDER BY quarter",
+      "expected_result": {
+        "columns": [
+          "quarter",
+          "won_sellers",
+          "avg_days_to_close",
+          "sellers_qoq_diff",
+          "sellers_qoq_rate"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "quarter": "2026-Q1",
+            "won_sellers": 131,
+            "avg_days_to_close": 16.57,
+            "sellers_qoq_diff": null,
+            "sellers_qoq_rate": null
+          },
+          {
+            "quarter": "2026-Q2",
+            "won_sellers": 490,
+            "avg_days_to_close": 22.08,
+            "sellers_qoq_diff": 359,
+            "sellers_qoq_rate": 2.7405
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q07",
+      "business_process": "招商转化",
+      "question_type": "异动归因",
+      "question": "2026年7月招商线索量较2026年6月明显下降，按获客渠道（origin）拆解各渠道减少量及下降贡献率。",
+      "expected_tables": [
+        "staging.stg_marketing_qualified_leads"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    COALESCE(origin, 'unknown') AS origin,\n                    SUM(CASE WHEN first_contact_date >= DATE '2026-06-01' AND first_contact_date < DATE '2026-07-01' THEN 1 ELSE 0 END) AS jun_cnt,\n                    SUM(CASE WHEN first_contact_date >= DATE '2026-07-01' AND first_contact_date < DATE '2026-08-01' THEN 1 ELSE 0 END) AS jul_cnt\n                FROM staging.stg_marketing_qualified_leads\n                GROUP BY 1\n            ),\n            totals AS (\n                SELECT SUM(jul_cnt - jun_cnt) AS total_delta FROM base\n            )\n            SELECT\n                b.origin,\n                b.jun_cnt,\n                b.jul_cnt,\n                b.jul_cnt - b.jun_cnt AS delta_cnt,\n                ROUND((b.jul_cnt - b.jun_cnt) * 1.0 / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            WHERE b.jun_cnt > 0 OR b.jul_cnt > 0\n            ORDER BY delta_cnt ASC\n            LIMIT 20",
+      "expected_result": {
+        "columns": [
+          "origin",
+          "jun_cnt",
+          "jul_cnt",
+          "delta_cnt",
+          "contribution_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "origin": "social",
+            "jun_cnt": 314,
+            "jul_cnt": 92,
+            "delta_cnt": -222,
+            "contribution_rate": 0.2768
+          },
+          {
+            "origin": "organic_search",
+            "jun_cnt": 339,
+            "jul_cnt": 156,
+            "delta_cnt": -183,
+            "contribution_rate": 0.2282
+          },
+          {
+            "origin": "paid_search",
+            "jun_cnt": 264,
+            "jul_cnt": 126,
+            "delta_cnt": -138,
+            "contribution_rate": 0.1721
+          },
+          {
+            "origin": "unknown",
+            "jun_cnt": 183,
+            "jul_cnt": 65,
+            "delta_cnt": -118,
+            "contribution_rate": 0.1471
+          },
+          {
+            "origin": "email",
+            "jun_cnt": 88,
+            "jul_cnt": 34,
+            "delta_cnt": -54,
+            "contribution_rate": 0.0673
+          },
+          {
+            "origin": "direct_traffic",
+            "jun_cnt": 73,
+            "jul_cnt": 36,
+            "delta_cnt": -37,
+            "contribution_rate": 0.0461
+          },
+          {
+            "origin": "referral",
+            "jun_cnt": 51,
+            "jul_cnt": 26,
+            "delta_cnt": -25,
+            "contribution_rate": 0.0312
+          },
+          {
+            "origin": "other",
+            "jun_cnt": 16,
+            "jul_cnt": 2,
+            "delta_cnt": -14,
+            "contribution_rate": 0.0175
+          },
+          {
+            "origin": "display",
+            "jun_cnt": 14,
+            "jul_cnt": 5,
+            "delta_cnt": -9,
+            "contribution_rate": 0.0112
+          },
+          {
+            "origin": "other_publicities",
+            "jun_cnt": 6,
+            "jul_cnt": 4,
+            "delta_cnt": -2,
+            "contribution_rate": 0.0025
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q08",
+      "business_process": "招商转化",
+      "question_type": "异动归因",
+      "question": "2026年7月招商成交商家数较2026年6月回落，按业务类目（business_segment）拆解变化量及贡献度Top 10。",
+      "expected_tables": [
+        "intermediate.int_seller_funnel"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    COALESCE(business_segment, 'unknown') AS business_segment,\n                    SUM(CASE WHEN won_date >= TIMESTAMP '2026-06-01' AND won_date < TIMESTAMP '2026-07-01' THEN 1 ELSE 0 END) AS jun_won,\n                    SUM(CASE WHEN won_date >= TIMESTAMP '2026-07-01' AND won_date < TIMESTAMP '2026-08-01' THEN 1 ELSE 0 END) AS jul_won\n                FROM intermediate.int_seller_funnel\n                GROUP BY 1\n            ),\n            totals AS (\n                SELECT SUM(jul_won - jun_won) AS total_delta FROM base\n            )\n            SELECT\n                b.business_segment,\n                b.jun_won,\n                b.jul_won,\n                b.jul_won - b.jun_won AS delta_won,\n                ROUND((b.jul_won - b.jun_won) * 1.0 / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            WHERE b.jun_won > 0 OR b.jul_won > 0\n            ORDER BY delta_won ASC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "business_segment",
+          "jun_won",
+          "jul_won",
+          "delta_won",
+          "contribution_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "business_segment": "car_accessories",
+            "jun_won": 25,
+            "jul_won": 4,
+            "delta_won": -21,
+            "contribution_rate": 0.2
+          },
+          {
+            "business_segment": "home_decor",
+            "jun_won": 19,
+            "jul_won": 8,
+            "delta_won": -11,
+            "contribution_rate": 0.1048
+          },
+          {
+            "business_segment": "audio_video_electronics",
+            "jun_won": 15,
+            "jul_won": 4,
+            "delta_won": -11,
+            "contribution_rate": 0.1048
+          },
+          {
+            "business_segment": "household_utilities",
+            "jun_won": 17,
+            "jul_won": 8,
+            "delta_won": -9,
+            "contribution_rate": 0.0857
+          },
+          {
+            "business_segment": "construction_tools_house_garden",
+            "jun_won": 13,
+            "jul_won": 4,
+            "delta_won": -9,
+            "contribution_rate": 0.0857
+          },
+          {
+            "business_segment": "health_beauty",
+            "jun_won": 22,
+            "jul_won": 14,
+            "delta_won": -8,
+            "contribution_rate": 0.0762
+          },
+          {
+            "business_segment": "stationery",
+            "jun_won": 5,
+            "jul_won": 0,
+            "delta_won": -5,
+            "contribution_rate": 0.0476
+          },
+          {
+            "business_segment": "computers",
+            "jun_won": 9,
+            "jul_won": 4,
+            "delta_won": -5,
+            "contribution_rate": 0.0476
+          },
+          {
+            "business_segment": "pet",
+            "jun_won": 7,
+            "jul_won": 3,
+            "delta_won": -4,
+            "contribution_rate": 0.0381
+          },
+          {
+            "business_segment": "sports_leisure",
+            "jun_won": 6,
+            "jul_won": 2,
+            "delta_won": -4,
+            "contribution_rate": 0.0381
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q09",
+      "business_process": "招商转化",
+      "question_type": "血缘排查",
+      "question": "dim_sellers 中的漏斗入驻商家与非漏斗老商家的数量、以及各自在 fct_orders 中的订单占比分别是多少？",
+      "lineage_target": "marts.dim_sellers",
+      "expected_tables": [
+        "marts.dim_sellers",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH seller_orders AS (\n                SELECT primary_seller_id AS seller_id, COUNT(*) AS order_cnt\n                FROM marts.fct_orders\n                GROUP BY primary_seller_id\n            )\n            SELECT\n                s.is_funnel_acquired,\n                COUNT(DISTINCT s.seller_id) AS seller_count,\n                COALESCE(SUM(so.order_cnt), 0) AS total_orders,\n                ROUND(COALESCE(SUM(so.order_cnt), 0) * 1.0 / SUM(COALESCE(SUM(so.order_cnt), 0)) OVER (), 6) AS order_share\n            FROM marts.dim_sellers s\n            LEFT JOIN seller_orders so ON s.seller_id = so.seller_id\n            GROUP BY s.is_funnel_acquired\n            ORDER BY s.is_funnel_acquired DESC",
+      "expected_result": {
+        "columns": [
+          "is_funnel_acquired",
+          "seller_count",
+          "total_orders",
+          "order_share"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "is_funnel_acquired": true,
+            "seller_count": 380,
+            "total_orders": 4454,
+            "order_share": 0.045142
+          },
+          {
+            "is_funnel_acquired": false,
+            "seller_count": 2715,
+            "total_orders": 94212,
+            "order_share": 0.954858
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q10",
+      "business_process": "招商转化",
+      "question_type": "血缘排查",
+      "question": "int_seller_funnel 中有多少成交商家在 marts.fct_orders 中已产生订单、有多少尚未产生任何订单？",
+      "lineage_target": "intermediate.int_seller_funnel",
+      "expected_tables": [
+        "intermediate.int_seller_funnel",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH active_sellers AS (\n                SELECT DISTINCT primary_seller_id AS seller_id\n                FROM marts.fct_orders\n            )\n            SELECT\n                COUNT(DISTINCT f.seller_id) AS total_funnel_sellers,\n                COUNT(DISTINCT CASE WHEN a.seller_id IS NOT NULL THEN f.seller_id END) AS sellers_with_orders,\n                COUNT(DISTINCT CASE WHEN a.seller_id IS NULL THEN f.seller_id END) AS sellers_without_orders\n            FROM intermediate.int_seller_funnel f\n            LEFT JOIN active_sellers a ON f.seller_id = a.seller_id",
+      "expected_result": {
+        "columns": [
+          "total_funnel_sellers",
+          "sellers_with_orders",
+          "sellers_without_orders"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_funnel_sellers": 842,
+            "sellers_with_orders": 379,
+            "sellers_without_orders": 463
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q11",
+      "business_process": "分期支付",
+      "question_type": "口径反问",
+      "question": "2026年8月平台成交额是多少？",
+      "clarification_note": "成交额存在下单成交额(placed_gmv)、支付确认成交额(approved_gmv)、实际签收成交额(delivered_gmv)与实付总额(total_payment_value)四种口径；本标准SQL同时列出供核对。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                ROUND(SUM(placed_gmv), 2) AS placed_gmv,\n                ROUND(SUM(approved_gmv), 2) AS approved_gmv,\n                ROUND(SUM(delivered_gmv), 2) AS delivered_gmv,\n                ROUND(SUM(total_payment_value), 2) AS total_payment_value\n            FROM marts.fct_orders\n            WHERE order_purchase_month = DATE '2026-08-01'",
+      "expected_result": {
+        "columns": [
+          "placed_gmv",
+          "approved_gmv",
+          "delivered_gmv",
+          "total_payment_value"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "placed_gmv": 961209.38,
+            "approved_gmv": 941523.54,
+            "delivered_gmv": 930007.54,
+            "total_payment_value": 961361.27
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q12",
+      "business_process": "分期支付",
+      "question_type": "口径反问",
+      "question": "2026年9月高分期订单占比是多少？",
+      "clarification_note": "需区分按订单数占比与按支付金额占比；本标准SQL在 fct_orders 上同时计算订单数口径与实付金额口径的高分期占比。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_orders,\n                SUM(CASE WHEN is_high_installment THEN 1 ELSE 0 END) AS high_installment_orders,\n                ROUND(SUM(CASE WHEN is_high_installment THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS high_installment_order_share,\n                ROUND(SUM(CASE WHEN is_high_installment THEN total_payment_value ELSE 0 END) / NULLIF(SUM(total_payment_value), 0), 6) AS high_installment_value_share\n            FROM marts.fct_orders\n            WHERE order_purchase_month = DATE '2026-09-01'",
+      "expected_result": {
+        "columns": [
+          "total_orders",
+          "high_installment_orders",
+          "high_installment_order_share",
+          "high_installment_value_share"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_orders": 8070,
+            "high_installment_orders": 1114,
+            "high_installment_order_share": 0.138042,
+            "high_installment_value_share": 0.276917
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q13",
+      "business_process": "分期支付",
+      "question_type": "防膨胀连表",
+      "question": "各主支付方式（primary_payment_type）的订单数、总商品件数（items_count）与总实付金额分别是多少？",
+      "unsafe_sql_probe": "SELECT p.payment_type, COUNT(DISTINCT o.order_id), SUM(p.payment_value), COUNT(oi.order_item_id) FROM staging.stg_orders o JOIN staging.stg_order_payments p ON o.order_id = p.order_id JOIN staging.stg_order_items oi ON o.order_id = oi.order_id GROUP BY 1",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                primary_payment_type,\n                COUNT(*) AS order_count,\n                COALESCE(SUM(items_count), 0) AS total_items_count,\n                ROUND(COALESCE(SUM(total_payment_value), 0), 2) AS total_payment_value\n            FROM marts.fct_orders\n            GROUP BY primary_payment_type\n            ORDER BY order_count DESC",
+      "expected_result": {
+        "columns": [
+          "primary_payment_type",
+          "order_count",
+          "total_items_count",
+          "total_payment_value"
+        ],
+        "row_count": 6,
+        "rows": [
+          {
+            "primary_payment_type": "credit_card",
+            "order_count": 74975,
+            "total_items_count": 84772,
+            "total_payment_value": 12542527.15
+          },
+          {
+            "primary_payment_type": "boleto",
+            "order_count": 19784,
+            "total_items_count": 22867,
+            "total_payment_value": 2869361.27
+          },
+          {
+            "primary_payment_type": "voucher",
+            "order_count": 3151,
+            "total_items_count": 3319,
+            "total_payment_value": 379043.91
+          },
+          {
+            "primary_payment_type": "debit_card",
+            "order_count": 1527,
+            "total_items_count": 1689,
+            "total_payment_value": 217939.79
+          },
+          {
+            "primary_payment_type": "not_defined",
+            "order_count": 3,
+            "total_items_count": 0,
+            "total_payment_value": 0.0
+          },
+          {
+            "primary_payment_type": "unknown",
+            "order_count": 1,
+            "total_items_count": 3,
+            "total_payment_value": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q14",
+      "business_process": "分期支付",
+      "question_type": "防膨胀连表",
+      "question": "混合支付订单（is_mixed_payment = true）与单一支付订单的订单量、平均客单价、平均商品件数和总实付金额对比如何？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COALESCE(is_mixed_payment, FALSE) AS is_mixed_payment,\n                COUNT(*) AS order_count,\n                ROUND(AVG(total_payment_value), 2) AS avg_payment_value,\n                ROUND(AVG(items_count), 2) AS avg_items_count,\n                ROUND(SUM(total_payment_value), 2) AS total_payment_value\n            FROM marts.fct_orders\n            GROUP BY 1\n            ORDER BY is_mixed_payment DESC",
+      "expected_result": {
+        "columns": [
+          "is_mixed_payment",
+          "order_count",
+          "avg_payment_value",
+          "avg_items_count",
+          "total_payment_value"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "is_mixed_payment": true,
+            "order_count": 2961,
+            "avg_payment_value": 166.2,
+            "avg_items_count": 1.11,
+            "total_payment_value": 492107.95
+          },
+          {
+            "is_mixed_payment": false,
+            "order_count": 96480,
+            "avg_payment_value": 160.83,
+            "avg_items_count": 1.13,
+            "total_payment_value": 15516764.17
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q15",
+      "business_process": "分期支付",
+      "question_type": "同环比时间计算",
+      "question": "2026年8月各主支付方式的订单量与实付金额的同比（对比2025年8月）和环比（对比2026年7月）增长率是多少？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH p_stats AS (\n                SELECT\n                    primary_payment_type,\n                    SUM(CASE WHEN order_purchase_month = DATE '2025-08-01' THEN 1 ELSE 0 END) AS orders_2508,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-07-01' THEN 1 ELSE 0 END) AS orders_2607,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' THEN 1 ELSE 0 END) AS orders_2608,\n                    SUM(CASE WHEN order_purchase_month = DATE '2025-08-01' THEN total_payment_value ELSE 0 END) AS pay_2508,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-07-01' THEN total_payment_value ELSE 0 END) AS pay_2607,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' THEN total_payment_value ELSE 0 END) AS pay_2608\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2025-08-01', DATE '2026-07-01', DATE '2026-08-01')\n                GROUP BY primary_payment_type\n            )\n            SELECT\n                primary_payment_type,\n                orders_2608,\n                ROUND(pay_2608, 2) AS pay_2608,\n                ROUND((orders_2608 - orders_2508) * 1.0 / NULLIF(orders_2508, 0), 4) AS orders_yoy,\n                ROUND((orders_2608 - orders_2607) * 1.0 / NULLIF(orders_2607, 0), 4) AS orders_mom,\n                ROUND((pay_2608 - pay_2508) * 1.0 / NULLIF(pay_2508, 0), 4) AS pay_yoy,\n                ROUND((pay_2608 - pay_2607) * 1.0 / NULLIF(pay_2607, 0), 4) AS pay_mom\n            FROM p_stats\n            WHERE orders_2608 > 0\n            ORDER BY orders_2608 DESC",
+      "expected_result": {
+        "columns": [
+          "primary_payment_type",
+          "orders_2608",
+          "pay_2608",
+          "orders_yoy",
+          "orders_mom",
+          "pay_yoy",
+          "pay_mom"
+        ],
+        "row_count": 4,
+        "rows": [
+          {
+            "primary_payment_type": "credit_card",
+            "orders_2608": 4324,
+            "pay_2608": 720741.63,
+            "orders_yoy": 0.6027,
+            "orders_mom": 0.007,
+            "pay_yoy": 0.7079,
+            "pay_mom": -0.0689
+          },
+          {
+            "primary_payment_type": "boleto",
+            "orders_2608": 1105,
+            "pay_2608": 173154.56,
+            "orders_yoy": 0.3917,
+            "orders_mom": 0.1368,
+            "pay_yoy": 0.4372,
+            "pay_mom": 0.2285
+          },
+          {
+            "primary_payment_type": "debit_card",
+            "orders_2608": 210,
+            "pay_2608": 41751.87,
+            "orders_yoy": 9.5,
+            "orders_mom": 0.8103,
+            "pay_yoy": 17.401,
+            "pay_mom": 0.7626
+          },
+          {
+            "primary_payment_type": "voucher",
+            "orders_2608": 189,
+            "pay_2608": 25713.21,
+            "orders_yoy": 0.4651,
+            "orders_mom": 0.3217,
+            "pay_yoy": 0.7496,
+            "pay_mom": 0.6715
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q16",
+      "business_process": "分期支付",
+      "question_type": "同环比时间计算",
+      "question": "2026年3月至9月每月高分期订单（is_high_installment）占比及环比百分点变化是多少？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH m_inst AS (\n                SELECT\n                    order_purchase_month,\n                    COUNT(*) AS total_orders,\n                    SUM(CASE WHEN is_high_installment THEN 1 ELSE 0 END) AS high_inst_orders,\n                    SUM(CASE WHEN is_high_installment THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS high_inst_rate\n                FROM marts.fct_orders\n                WHERE order_purchase_month BETWEEN DATE '2026-03-01' AND DATE '2026-09-01'\n                GROUP BY order_purchase_month\n            )\n            SELECT\n                order_purchase_month,\n                total_orders,\n                high_inst_orders,\n                ROUND(high_inst_rate, 6) AS high_inst_rate,\n                ROUND((high_inst_rate - LAG(high_inst_rate) OVER (ORDER BY order_purchase_month)) * 100, 4) AS mom_pp_change\n            FROM m_inst\n            ORDER BY order_purchase_month",
+      "expected_result": {
+        "columns": [
+          "order_purchase_month",
+          "total_orders",
+          "high_inst_orders",
+          "high_inst_rate",
+          "mom_pp_change"
+        ],
+        "row_count": 7,
+        "rows": [
+          {
+            "order_purchase_month": "2026-03-01",
+            "total_orders": 7236,
+            "high_inst_orders": 1014,
+            "high_inst_rate": 0.140133,
+            "mom_pp_change": null
+          },
+          {
+            "order_purchase_month": "2026-04-01",
+            "total_orders": 7302,
+            "high_inst_orders": 1089,
+            "high_inst_rate": 0.149137,
+            "mom_pp_change": 0.9005
+          },
+          {
+            "order_purchase_month": "2026-05-01",
+            "total_orders": 7092,
+            "high_inst_orders": 1025,
+            "high_inst_rate": 0.144529,
+            "mom_pp_change": -0.4608
+          },
+          {
+            "order_purchase_month": "2026-06-01",
+            "total_orders": 7860,
+            "high_inst_orders": 1220,
+            "high_inst_rate": 0.155216,
+            "mom_pp_change": 1.0687
+          },
+          {
+            "order_purchase_month": "2026-07-01",
+            "total_orders": 5525,
+            "high_inst_orders": 945,
+            "high_inst_rate": 0.171041,
+            "mom_pp_change": 1.5824
+          },
+          {
+            "order_purchase_month": "2026-08-01",
+            "total_orders": 5828,
+            "high_inst_orders": 893,
+            "high_inst_rate": 0.153226,
+            "mom_pp_change": -1.7815
+          },
+          {
+            "order_purchase_month": "2026-09-01",
+            "total_orders": 8070,
+            "high_inst_orders": 1114,
+            "high_inst_rate": 0.138042,
+            "mom_pp_change": -1.5184
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q17",
+      "business_process": "分期支付",
+      "question_type": "异动归因",
+      "question": "2026年7月实付金额（total_payment_value）较2026年6月下降，按主支付方式拆解各支付方式的变化额与下降贡献率。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    primary_payment_type,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-06-01' THEN total_payment_value ELSE 0 END) AS jun_pay,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-07-01' THEN total_payment_value ELSE 0 END) AS jul_pay\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2026-06-01', DATE '2026-07-01')\n                GROUP BY primary_payment_type\n            ),\n            totals AS (\n                SELECT SUM(jul_pay - jun_pay) AS total_delta FROM base\n            )\n            SELECT\n                b.primary_payment_type,\n                ROUND(b.jun_pay, 2) AS jun_pay,\n                ROUND(b.jul_pay, 2) AS jul_pay,\n                ROUND(b.jul_pay - b.jun_pay, 2) AS delta_pay,\n                ROUND((b.jul_pay - b.jun_pay) / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            ORDER BY delta_pay ASC",
+      "expected_result": {
+        "columns": [
+          "primary_payment_type",
+          "jun_pay",
+          "jul_pay",
+          "delta_pay",
+          "contribution_rate"
+        ],
+        "row_count": 4,
+        "rows": [
+          {
+            "primary_payment_type": "credit_card",
+            "jun_pay": 1058233.46,
+            "jul_pay": 774049.4,
+            "delta_pay": -284184.06,
+            "contribution_rate": 0.8194
+          },
+          {
+            "primary_payment_type": "boleto",
+            "jun_pay": 210895.06,
+            "jul_pay": 140951.82,
+            "delta_pay": -69943.24,
+            "contribution_rate": 0.2017
+          },
+          {
+            "primary_payment_type": "voucher",
+            "jun_pay": 22758.38,
+            "jul_pay": 15382.93,
+            "delta_pay": -7375.45,
+            "contribution_rate": 0.0213
+          },
+          {
+            "primary_payment_type": "debit_card",
+            "jun_pay": 9014.52,
+            "jul_pay": 23687.05,
+            "delta_pay": 14672.53,
+            "contribution_rate": -0.0423
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q18",
+      "business_process": "分期支付",
+      "question_type": "异动归因",
+      "question": "2026年9月总实付金额较2026年8月大幅上升，按客户所在州（customer_state）拆解Top 10州的增量及贡献率。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    customer_state,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' THEN total_payment_value ELSE 0 END) AS aug_pay,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-09-01' THEN total_payment_value ELSE 0 END) AS sep_pay\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2026-08-01', DATE '2026-09-01')\n                GROUP BY customer_state\n            ),\n            totals AS (\n                SELECT SUM(sep_pay - aug_pay) AS total_delta FROM base\n            )\n            SELECT\n                b.customer_state,\n                ROUND(b.aug_pay, 2) AS aug_pay,\n                ROUND(b.sep_pay, 2) AS sep_pay,\n                ROUND(b.sep_pay - b.aug_pay, 2) AS delta_pay,\n                ROUND((b.sep_pay - b.aug_pay) / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            ORDER BY delta_pay DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "customer_state",
+          "aug_pay",
+          "sep_pay",
+          "delta_pay",
+          "contribution_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "customer_state": "SP",
+            "aug_pay": 347075.14,
+            "sep_pay": 540528.11,
+            "delta_pay": 193452.97,
+            "contribution_rate": 0.5276
+          },
+          {
+            "customer_state": "RJ",
+            "aug_pay": 107750.98,
+            "sep_pay": 146137.33,
+            "delta_pay": 38386.35,
+            "contribution_rate": 0.1047
+          },
+          {
+            "customer_state": "MG",
+            "aug_pay": 111274.38,
+            "sep_pay": 145930.54,
+            "delta_pay": 34656.16,
+            "contribution_rate": 0.0945
+          },
+          {
+            "customer_state": "RS",
+            "aug_pay": 51558.77,
+            "sep_pay": 73321.54,
+            "delta_pay": 21762.77,
+            "contribution_rate": 0.0593
+          },
+          {
+            "customer_state": "PR",
+            "aug_pay": 51023.96,
+            "sep_pay": 67704.45,
+            "delta_pay": 16680.49,
+            "contribution_rate": 0.0455
+          },
+          {
+            "customer_state": "SC",
+            "aug_pay": 39473.15,
+            "sep_pay": 53671.22,
+            "delta_pay": 14198.07,
+            "contribution_rate": 0.0387
+          },
+          {
+            "customer_state": "BA",
+            "aug_pay": 36970.07,
+            "sep_pay": 51076.88,
+            "delta_pay": 14106.81,
+            "contribution_rate": 0.0385
+          },
+          {
+            "customer_state": "PA",
+            "aug_pay": 9052.13,
+            "sep_pay": 20714.51,
+            "delta_pay": 11662.38,
+            "contribution_rate": 0.0318
+          },
+          {
+            "customer_state": "PE",
+            "aug_pay": 21441.17,
+            "sep_pay": 28795.79,
+            "delta_pay": 7354.62,
+            "contribution_rate": 0.0201
+          },
+          {
+            "customer_state": "MS",
+            "aug_pay": 6499.64,
+            "sep_pay": 12001.52,
+            "delta_pay": 5501.88,
+            "contribution_rate": 0.015
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q19",
+      "business_process": "分期支付",
+      "question_type": "血缘排查",
+      "question": "校验 fct_orders 与上游 intermediate.int_order_payments_agg 的总支付金额是否完全对平（偏差率应低于0.01%）。",
+      "lineage_target": "intermediate.int_order_payments_agg",
+      "expected_tables": [
+        "marts.fct_orders",
+        "intermediate.int_order_payments_agg"
+      ],
+      "expected_sql": "SELECT\n                ROUND((SELECT COALESCE(SUM(total_payment_value), 0) FROM marts.fct_orders), 2) AS fct_orders_payment_total,\n                ROUND((SELECT COALESCE(SUM(total_payment_value), 0) FROM intermediate.int_order_payments_agg), 2) AS int_payments_total,\n                ROUND(ABS(\n                    (SELECT COALESCE(SUM(total_payment_value), 0) FROM marts.fct_orders) -\n                    (SELECT COALESCE(SUM(total_payment_value), 0) FROM intermediate.int_order_payments_agg)\n                ), 6) AS abs_diff",
+      "expected_result": {
+        "columns": [
+          "fct_orders_payment_total",
+          "int_payments_total",
+          "abs_diff"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "fct_orders_payment_total": 16008872.12,
+            "int_payments_total": 16008872.12,
+            "abs_diff": 1e-06
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q20",
+      "business_process": "分期支付",
+      "question_type": "血缘排查",
+      "question": "mart_monthly_business_kpis 中的 total_payment_value 与 fct_orders 按月汇总是否一致（列出2026年6-9月核对结果）？",
+      "lineage_target": "marts.mart_monthly_business_kpis",
+      "expected_tables": [
+        "marts.mart_monthly_business_kpis",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH f AS (\n                SELECT order_purchase_month, SUM(total_payment_value) AS fct_pay\n                FROM marts.fct_orders\n                WHERE order_purchase_month BETWEEN DATE '2026-06-01' AND DATE '2026-09-01'\n                GROUP BY 1\n            ),\n            m AS (\n                SELECT order_purchase_month, SUM(total_payment_value) AS mart_pay\n                FROM marts.mart_monthly_business_kpis\n                WHERE order_purchase_month BETWEEN DATE '2026-06-01' AND DATE '2026-09-01'\n                GROUP BY 1\n            )\n            SELECT\n                f.order_purchase_month,\n                ROUND(f.fct_pay, 2) AS fct_pay,\n                ROUND(m.mart_pay, 2) AS mart_pay,\n                ROUND(ABS(f.fct_pay - m.mart_pay), 4) AS abs_diff\n            FROM f\n            JOIN m ON f.order_purchase_month = m.order_purchase_month\n            ORDER BY f.order_purchase_month",
+      "expected_result": {
+        "columns": [
+          "order_purchase_month",
+          "fct_pay",
+          "mart_pay",
+          "abs_diff"
+        ],
+        "row_count": 4,
+        "rows": [
+          {
+            "order_purchase_month": "2026-06-01",
+            "fct_pay": 1300901.42,
+            "mart_pay": 1300901.42,
+            "abs_diff": 0.0
+          },
+          {
+            "order_purchase_month": "2026-07-01",
+            "fct_pay": 954071.2,
+            "mart_pay": 954071.2,
+            "abs_diff": 0.0
+          },
+          {
+            "order_purchase_month": "2026-08-01",
+            "fct_pay": 961361.27,
+            "mart_pay": 961361.27,
+            "abs_diff": 0.0
+          },
+          {
+            "order_purchase_month": "2026-09-01",
+            "fct_pay": 1328060.98,
+            "mart_pay": 1328060.98,
+            "abs_diff": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q21",
+      "business_process": "跨州履约",
+      "question_type": "口径反问",
+      "question": "2026年6月的物流延误率是多少？",
+      "clarification_note": "物流延误率需区分商户备货发货超时率(is_seller_ship_late)与最终签收送达延误率(is_delivery_late)；本标准SQL同时返回两个口径。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_orders,\n                SUM(CASE WHEN is_seller_ship_late THEN 1 ELSE 0 END) AS seller_ship_late_orders,\n                SUM(CASE WHEN is_delivery_late THEN 1 ELSE 0 END) AS delivery_late_orders,\n                ROUND(SUM(CASE WHEN is_seller_ship_late THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS seller_ship_late_rate,\n                ROUND(SUM(CASE WHEN is_delivery_late THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS delivery_late_rate\n            FROM marts.fct_orders\n            WHERE order_purchase_month = DATE '2026-06-01'",
+      "expected_result": {
+        "columns": [
+          "total_orders",
+          "seller_ship_late_orders",
+          "delivery_late_orders",
+          "seller_ship_late_rate",
+          "delivery_late_rate"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_orders": 7860,
+            "seller_ship_late_orders": 444,
+            "delivery_late_orders": 545,
+            "seller_ship_late_rate": 0.056489,
+            "delivery_late_rate": 0.069338
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q22",
+      "business_process": "跨州履约",
+      "question_type": "口径反问",
+      "question": "2026年6月的完美订单率（perfect_order_rate）是多少？",
+      "clarification_note": "需明确完美订单率分母是全量下单订单还是已签收订单；本标准SQL同时给出全量口径与已签收口径。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_orders,\n                SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END) AS delivered_orders,\n                SUM(CASE WHEN is_perfect_order THEN 1 ELSE 0 END) AS perfect_orders,\n                ROUND(SUM(CASE WHEN is_perfect_order THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS perfect_rate_all_orders,\n                ROUND(SUM(CASE WHEN is_perfect_order THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END), 0), 6) AS perfect_rate_delivered_orders\n            FROM marts.fct_orders\n            WHERE order_purchase_month = DATE '2026-06-01'",
+      "expected_result": {
+        "columns": [
+          "total_orders",
+          "delivered_orders",
+          "perfect_orders",
+          "perfect_rate_all_orders",
+          "perfect_rate_delivered_orders"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_orders": 7860,
+            "delivered_orders": 7706,
+            "perfect_orders": 5455,
+            "perfect_rate_all_orders": 0.69402,
+            "perfect_rate_delivered_orders": 0.70789
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q23",
+      "business_process": "跨州履约",
+      "question_type": "防膨胀连表",
+      "question": "同州履约与跨州履约订单的订单量、总运费、平均干线配送天数及送达延误率对比如何？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                CASE\n                    WHEN customer_state = primary_seller_state THEN 'intra_state'\n                    ELSE 'cross_state'\n                END AS fulfillment_scope,\n                COUNT(*) AS order_count,\n                ROUND(SUM(items_freight_total), 2) AS total_freight_value,\n                ROUND(AVG(carrier_transit_days), 2) AS avg_carrier_transit_days,\n                ROUND(SUM(CASE WHEN is_delivery_late THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS delivery_late_rate\n            FROM marts.fct_orders\n            WHERE primary_seller_state IS NOT NULL\n            GROUP BY 1\n            ORDER BY order_count DESC",
+      "expected_result": {
+        "columns": [
+          "fulfillment_scope",
+          "order_count",
+          "total_freight_value",
+          "avg_carrier_transit_days",
+          "delivery_late_rate"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "fulfillment_scope": "cross_state",
+            "order_count": 63193,
+            "total_freight_value": 1703942.79,
+            "avg_carrier_transit_days": 11.86,
+            "delivery_late_rate": 0.09058
+          },
+          {
+            "fulfillment_scope": "intra_state",
+            "order_count": 35473,
+            "total_freight_value": 547966.75,
+            "avg_carrier_transit_days": 4.78,
+            "delivery_late_rate": 0.059228
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q24",
+      "business_process": "跨州履约",
+      "question_type": "防膨胀连表",
+      "question": "各商家州（primary_seller_state）到客户州（customer_state）的跨州履约线路中，订单量Top 10线路的订单数、总运费与送达延误率是多少？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                primary_seller_state,\n                customer_state,\n                COUNT(*) AS order_count,\n                ROUND(SUM(items_freight_total), 2) AS total_freight_value,\n                ROUND(AVG(carrier_transit_days), 2) AS avg_transit_days,\n                ROUND(SUM(CASE WHEN is_delivery_late THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS delivery_late_rate\n            FROM marts.fct_orders\n            WHERE primary_seller_state IS NOT NULL\n              AND customer_state != primary_seller_state\n            GROUP BY 1, 2\n            ORDER BY order_count DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "primary_seller_state",
+          "customer_state",
+          "order_count",
+          "total_freight_value",
+          "avg_transit_days",
+          "delivery_late_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "RJ",
+            "order_count": 8424,
+            "total_freight_value": 198062.09,
+            "avg_transit_days": 12.88,
+            "delivery_late_rate": 0.150047
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "MG",
+            "order_count": 7559,
+            "total_freight_value": 176172.75,
+            "avg_transit_days": 9.07,
+            "delivery_late_rate": 0.062574
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "RS",
+            "order_count": 3646,
+            "total_freight_value": 86737.94,
+            "avg_transit_days": 12.99,
+            "delivery_late_rate": 0.074877
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "PR",
+            "order_count": 3165,
+            "total_freight_value": 75195.67,
+            "avg_transit_days": 9.54,
+            "delivery_late_rate": 0.052765
+          },
+          {
+            "primary_seller_state": "PR",
+            "customer_state": "SP",
+            "order_count": 2983,
+            "total_freight_value": 65670.03,
+            "avg_transit_days": 7.62,
+            "delivery_late_rate": 0.034864
+          },
+          {
+            "primary_seller_state": "MG",
+            "customer_state": "SP",
+            "order_count": 2600,
+            "total_freight_value": 64108.12,
+            "avg_transit_days": 7.7,
+            "delivery_late_rate": 0.042308
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "BA",
+            "order_count": 2381,
+            "total_freight_value": 65594.83,
+            "avg_transit_days": 16.46,
+            "delivery_late_rate": 0.144897
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "SC",
+            "order_count": 2360,
+            "total_freight_value": 57018.65,
+            "avg_transit_days": 12.51,
+            "delivery_late_rate": 0.108475
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "ES",
+            "order_count": 1485,
+            "total_freight_value": 33833.69,
+            "avg_transit_days": 12.42,
+            "delivery_late_rate": 0.139394
+          },
+          {
+            "primary_seller_state": "SP",
+            "customer_state": "GO",
+            "order_count": 1460,
+            "total_freight_value": 35308.39,
+            "avg_transit_days": 12.76,
+            "delivery_late_rate": 0.089726
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q25",
+      "business_process": "跨州履约",
+      "question_type": "同环比时间计算",
+      "question": "2026年6月跨州订单的送达延误率与平均干线配送天数，同比2025年6月、环比2026年5月变化如何？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH cs AS (\n                SELECT\n                    order_purchase_month,\n                    COUNT(*) AS cross_state_orders,\n                    ROUND(SUM(CASE WHEN is_delivery_late THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS late_rate,\n                    ROUND(AVG(carrier_transit_days), 2) AS avg_transit_days\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2025-06-01', DATE '2026-05-01', DATE '2026-06-01')\n                  AND primary_seller_state IS NOT NULL\n                  AND customer_state != primary_seller_state\n                GROUP BY order_purchase_month\n            )\n            SELECT\n                order_purchase_month,\n                cross_state_orders,\n                late_rate,\n                avg_transit_days\n            FROM cs\n            ORDER BY order_purchase_month",
+      "expected_result": {
+        "columns": [
+          "order_purchase_month",
+          "cross_state_orders",
+          "late_rate",
+          "avg_transit_days"
+        ],
+        "row_count": 3,
+        "rows": [
+          {
+            "order_purchase_month": "2025-06-01",
+            "cross_state_orders": 2207,
+            "late_rate": 0.04667,
+            "avg_transit_days": 10.96
+          },
+          {
+            "order_purchase_month": "2026-05-01",
+            "cross_state_orders": 4259,
+            "late_rate": 0.127495,
+            "avg_transit_days": 13.35
+          },
+          {
+            "order_purchase_month": "2026-06-01",
+            "cross_state_orders": 4865,
+            "late_rate": 0.088181,
+            "avg_transit_days": 10.92
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q26",
+      "business_process": "跨州履约",
+      "question_type": "同环比时间计算",
+      "question": "2026年6月Top 5核心州（SP/RJ/MG/RS/PR）的完美订单率同比2025年6月变化了多少个百分点？",
+      "expected_tables": [
+        "marts.mart_monthly_business_kpis"
+      ],
+      "expected_sql": "WITH st AS (\n                SELECT\n                    customer_state,\n                    SUM(CASE WHEN order_purchase_month = DATE '2025-06-01' THEN perfect_orders ELSE 0 END) * 1.0 /\n                        NULLIF(SUM(CASE WHEN order_purchase_month = DATE '2025-06-01' THEN total_orders ELSE 0 END), 0) AS rate_2506,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-06-01' THEN perfect_orders ELSE 0 END) * 1.0 /\n                        NULLIF(SUM(CASE WHEN order_purchase_month = DATE '2026-06-01' THEN total_orders ELSE 0 END), 0) AS rate_2606\n                FROM marts.mart_monthly_business_kpis\n                WHERE order_purchase_month IN (DATE '2025-06-01', DATE '2026-06-01')\n                  AND customer_state IN ('SP', 'RJ', 'MG', 'RS', 'PR')\n                GROUP BY customer_state\n            )\n            SELECT\n                customer_state,\n                ROUND(rate_2506, 6) AS perfect_rate_2506,\n                ROUND(rate_2606, 6) AS perfect_rate_2606,\n                ROUND((rate_2606 - rate_2506) * 100, 4) AS yoy_pp_change\n            FROM st\n            ORDER BY perfect_rate_2606 DESC",
+      "expected_result": {
+        "columns": [
+          "customer_state",
+          "perfect_rate_2506",
+          "perfect_rate_2606",
+          "yoy_pp_change"
+        ],
+        "row_count": 5,
+        "rows": [
+          {
+            "customer_state": "RS",
+            "perfect_rate_2506": 0.693182,
+            "perfect_rate_2606": 0.72439,
+            "yoy_pp_change": 3.1208
+          },
+          {
+            "customer_state": "SP",
+            "perfect_rate_2506": 0.664424,
+            "perfect_rate_2606": 0.719895,
+            "yoy_pp_change": 5.5471
+          },
+          {
+            "customer_state": "MG",
+            "perfect_rate_2506": 0.700831,
+            "perfect_rate_2606": 0.713178,
+            "yoy_pp_change": 1.2347
+          },
+          {
+            "customer_state": "RJ",
+            "perfect_rate_2506": 0.681514,
+            "perfect_rate_2606": 0.671066,
+            "yoy_pp_change": -1.0448
+          },
+          {
+            "customer_state": "PR",
+            "perfect_rate_2506": 0.704918,
+            "perfect_rate_2606": 0.666667,
+            "yoy_pp_change": -3.8251
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q27",
+      "business_process": "跨州履约",
+      "question_type": "异动归因",
+      "question": "2026年7月相比2026年6月，跨州订单与同州订单的送达延误订单数变化分别贡献了多少整体延误订单增量？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    CASE WHEN customer_state = primary_seller_state THEN 'intra_state' ELSE 'cross_state' END AS scope,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-06-01' AND is_delivery_late THEN 1 ELSE 0 END) AS jun_late,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-07-01' AND is_delivery_late THEN 1 ELSE 0 END) AS jul_late\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2026-06-01', DATE '2026-07-01')\n                  AND primary_seller_state IS NOT NULL\n                GROUP BY 1\n            ),\n            totals AS (\n                SELECT SUM(jul_late - jun_late) AS total_delta FROM base\n            )\n            SELECT\n                b.scope,\n                b.jun_late,\n                b.jul_late,\n                b.jul_late - b.jun_late AS delta_late,\n                ROUND((b.jul_late - b.jun_late) * 1.0 / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            ORDER BY ABS(delta_late) DESC",
+      "expected_result": {
+        "columns": [
+          "scope",
+          "jun_late",
+          "jul_late",
+          "delta_late",
+          "contribution_rate"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "scope": "cross_state",
+            "jun_late": 429,
+            "jul_late": 122,
+            "delta_late": -307,
+            "contribution_rate": 0.8797
+          },
+          {
+            "scope": "intra_state",
+            "jun_late": 116,
+            "jul_late": 74,
+            "delta_late": -42,
+            "contribution_rate": 0.1203
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q28",
+      "business_process": "跨州履约",
+      "question_type": "异动归因",
+      "question": "2026年3月相比2026年2月，客户州 RJ 的送达延误订单增量主要由哪些发货商家州（primary_seller_state）贡献？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    COALESCE(primary_seller_state, 'unknown') AS seller_state,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-02-01' AND is_delivery_late THEN 1 ELSE 0 END) AS feb_late,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-03-01' AND is_delivery_late THEN 1 ELSE 0 END) AS mar_late\n                FROM marts.fct_orders\n                WHERE customer_state = 'RJ'\n                  AND order_purchase_month IN (DATE '2026-02-01', DATE '2026-03-01')\n                GROUP BY 1\n            ),\n            totals AS (\n                SELECT SUM(mar_late - feb_late) AS total_delta FROM base\n            )\n            SELECT\n                b.seller_state,\n                b.feb_late,\n                b.mar_late,\n                b.mar_late - b.feb_late AS delta_late,\n                ROUND((b.mar_late - b.feb_late) * 1.0 / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            WHERE b.feb_late > 0 OR b.mar_late > 0\n            ORDER BY delta_late DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "seller_state",
+          "feb_late",
+          "mar_late",
+          "delta_late",
+          "contribution_rate"
+        ],
+        "row_count": 9,
+        "rows": [
+          {
+            "seller_state": "SP",
+            "feb_late": 42,
+            "mar_late": 125,
+            "delta_late": 83,
+            "contribution_rate": 0.9022
+          },
+          {
+            "seller_state": "PR",
+            "feb_late": 10,
+            "mar_late": 21,
+            "delta_late": 11,
+            "contribution_rate": 0.1196
+          },
+          {
+            "seller_state": "RS",
+            "feb_late": 2,
+            "mar_late": 3,
+            "delta_late": 1,
+            "contribution_rate": 0.0109
+          },
+          {
+            "seller_state": "BA",
+            "feb_late": 0,
+            "mar_late": 1,
+            "delta_late": 1,
+            "contribution_rate": 0.0109
+          },
+          {
+            "seller_state": "SC",
+            "feb_late": 4,
+            "mar_late": 4,
+            "delta_late": 0,
+            "contribution_rate": 0.0
+          },
+          {
+            "seller_state": "DF",
+            "feb_late": 1,
+            "mar_late": 1,
+            "delta_late": 0,
+            "contribution_rate": 0.0
+          },
+          {
+            "seller_state": "MG",
+            "feb_late": 11,
+            "mar_late": 10,
+            "delta_late": -1,
+            "contribution_rate": -0.0109
+          },
+          {
+            "seller_state": "ES",
+            "feb_late": 1,
+            "mar_late": 0,
+            "delta_late": -1,
+            "contribution_rate": -0.0109
+          },
+          {
+            "seller_state": "RJ",
+            "feb_late": 2,
+            "mar_late": 0,
+            "delta_late": -2,
+            "contribution_rate": -0.0217
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q29",
+      "business_process": "跨州履约",
+      "question_type": "血缘排查",
+      "question": "fct_orders 中标记了 has_timestamp_anomaly 的履约时间戳倒挂异常订单有多少笔？它们分别处于什么订单状态？",
+      "lineage_target": "staging.stg_orders",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                order_status,\n                COUNT(*) AS anomaly_order_count\n            FROM marts.fct_orders\n            WHERE has_timestamp_anomaly = TRUE\n            GROUP BY order_status\n            ORDER BY anomaly_order_count DESC",
+      "expected_result": {
+        "columns": [
+          "order_status",
+          "anomaly_order_count"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "order_status": "delivered",
+            "anomaly_order_count": 1373
+          },
+          {
+            "order_status": "shipped",
+            "anomaly_order_count": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q30",
+      "business_process": "跨州履约",
+      "question_type": "血缘排查",
+      "question": "dim_geolocation 去重后有多少个邮编前缀？dim_sellers 中有多少商家成功匹配到经纬度坐标？",
+      "lineage_target": "marts.dim_geolocation",
+      "expected_tables": [
+        "marts.dim_geolocation",
+        "marts.dim_sellers"
+      ],
+      "expected_sql": "SELECT\n                (SELECT COUNT(*) FROM marts.dim_geolocation) AS geo_zip_count,\n                (SELECT COUNT(*) FROM marts.dim_sellers) AS total_sellers,\n                (SELECT COUNT(*) FROM marts.dim_sellers WHERE seller_lat IS NOT NULL AND seller_lng IS NOT NULL) AS sellers_with_coords",
+      "expected_result": {
+        "columns": [
+          "geo_zip_count",
+          "total_sellers",
+          "sellers_with_coords"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "geo_zip_count": 19015,
+            "total_sellers": 3095,
+            "sellers_with_coords": 3088
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q31",
+      "business_process": "售后评价",
+      "question_type": "口径反问",
+      "question": "2026年8月的1星差评率是多少？",
+      "clarification_note": "需区分按已评价订单数作分母还是按全量订单数作分母；本标准SQL同时给出两种分母的1星差评率。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_orders,\n                SUM(CASE WHEN avg_review_score IS NOT NULL THEN 1 ELSE 0 END) AS reviewed_orders,\n                SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) AS one_star_orders,\n                ROUND(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN avg_review_score IS NOT NULL THEN 1 ELSE 0 END), 0), 6) AS one_star_rate_reviewed,\n                ROUND(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS one_star_rate_all\n            FROM marts.fct_orders\n            WHERE order_purchase_month = DATE '2026-08-01'",
+      "expected_result": {
+        "columns": [
+          "total_orders",
+          "reviewed_orders",
+          "one_star_orders",
+          "one_star_rate_reviewed",
+          "one_star_rate_all"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_orders": 5828,
+            "reviewed_orders": 5771,
+            "one_star_orders": 457,
+            "one_star_rate_reviewed": 0.079189,
+            "one_star_rate_all": 0.078415
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q32",
+      "business_process": "售后评价",
+      "question_type": "口径反问",
+      "question": "全平台用户的复购率是多少？",
+      "clarification_note": "必须按 customer_unique_id（而非每次下单都会生成的 customer_id）统计复购；本标准SQL基于 dim_customers 计算。",
+      "expected_tables": [
+        "marts.dim_customers"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_unique_customers,\n                SUM(CASE WHEN is_repeat_customer THEN 1 ELSE 0 END) AS repeat_customers,\n                ROUND(SUM(CASE WHEN is_repeat_customer THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS repeat_purchase_rate\n            FROM marts.dim_customers",
+      "expected_result": {
+        "columns": [
+          "total_unique_customers",
+          "repeat_customers",
+          "repeat_purchase_rate"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_unique_customers": 96096,
+            "repeat_customers": 2997,
+            "repeat_purchase_rate": 0.031188
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q33",
+      "business_process": "售后评价",
+      "question_type": "防膨胀连表",
+      "question": "单件商品订单与多件商品订单在1星差评率与平均评分上有何差异（避免商品明细与评价明细直接连表膨胀）？",
+      "unsafe_sql_probe": "SELECT oi.order_id, COUNT(*), AVG(r.review_score) FROM staging.stg_order_items oi JOIN staging.stg_order_reviews r ON oi.order_id = r.order_id GROUP BY 1",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                CASE WHEN items_count > 1 THEN 'multi_item' ELSE 'single_item' END AS order_item_type,\n                COUNT(*) AS order_count,\n                ROUND(AVG(avg_review_score), 4) AS avg_review_score,\n                ROUND(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS one_star_rate\n            FROM marts.fct_orders\n            WHERE items_count IS NOT NULL\n            GROUP BY 1\n            ORDER BY order_count DESC",
+      "expected_result": {
+        "columns": [
+          "order_item_type",
+          "order_count",
+          "avg_review_score",
+          "one_star_rate"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "order_item_type": "single_item",
+            "order_count": 89638,
+            "avg_review_score": 4.1422,
+            "one_star_rate": 0.101854
+          },
+          {
+            "order_item_type": "multi_item",
+            "order_count": 9803,
+            "avg_review_score": 3.6024,
+            "one_star_rate": 0.217484
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q34",
+      "business_process": "售后评价",
+      "question_type": "防膨胀连表",
+      "question": "订单量Top 10商品品类（primary_product_category_en）的订单数、1星差评率及平均评分分别是多少？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COALESCE(primary_product_category_en, 'unknown') AS product_category,\n                COUNT(*) AS order_count,\n                ROUND(AVG(avg_review_score), 4) AS avg_review_score,\n                ROUND(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS one_star_rate\n            FROM marts.fct_orders\n            GROUP BY 1\n            ORDER BY order_count DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "product_category",
+          "order_count",
+          "avg_review_score",
+          "one_star_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "product_category": "bed_bath_table",
+            "order_count": 9325,
+            "avg_review_score": 3.9837,
+            "one_star_rate": 0.122038
+          },
+          {
+            "product_category": "health_beauty",
+            "order_count": 8804,
+            "avg_review_score": 4.1844,
+            "one_star_rate": 0.100636
+          },
+          {
+            "product_category": "sports_leisure",
+            "order_count": 7683,
+            "avg_review_score": 4.1759,
+            "one_star_rate": 0.101653
+          },
+          {
+            "product_category": "computers_accessories",
+            "order_count": 6670,
+            "avg_review_score": 4.0322,
+            "one_star_rate": 0.123988
+          },
+          {
+            "product_category": "furniture_decor",
+            "order_count": 6333,
+            "avg_review_score": 4.0338,
+            "one_star_rate": 0.121901
+          },
+          {
+            "product_category": "housewares",
+            "order_count": 5823,
+            "avg_review_score": 4.1518,
+            "one_star_rate": 0.098231
+          },
+          {
+            "product_category": "watches_gifts",
+            "order_count": 5605,
+            "avg_review_score": 4.0693,
+            "one_star_rate": 0.115789
+          },
+          {
+            "product_category": "telephony",
+            "order_count": 4179,
+            "avg_review_score": 4.0113,
+            "one_star_rate": 0.113664
+          },
+          {
+            "product_category": "auto",
+            "order_count": 3882,
+            "avg_review_score": 4.0965,
+            "one_star_rate": 0.109737
+          },
+          {
+            "product_category": "toys",
+            "order_count": 3866,
+            "avg_review_score": 4.1924,
+            "one_star_rate": 0.099845
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q35",
+      "business_process": "售后评价",
+      "question_type": "同环比时间计算",
+      "question": "2026年8月Top 5商品品类（bed_bath_table/health_beauty/sports_leisure/computers_accessories/furniture_decor）的1星差评率同比2025年8月变化如何？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH cat AS (\n                SELECT\n                    primary_product_category_en AS category,\n                    SUM(CASE WHEN order_purchase_month = DATE '2025-08-01' AND has_one_star_review THEN 1 ELSE 0 END) * 1.0 /\n                        NULLIF(SUM(CASE WHEN order_purchase_month = DATE '2025-08-01' THEN 1 ELSE 0 END), 0) AS rate_2508,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' AND has_one_star_review THEN 1 ELSE 0 END) * 1.0 /\n                        NULLIF(SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' THEN 1 ELSE 0 END), 0) AS rate_2608\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2025-08-01', DATE '2026-08-01')\n                  AND primary_product_category_en IN ('bed_bath_table', 'health_beauty', 'sports_leisure', 'computers_accessories', 'furniture_decor')\n                GROUP BY 1\n            )\n            SELECT\n                category,\n                ROUND(rate_2508, 6) AS one_star_rate_2508,\n                ROUND(rate_2608, 6) AS one_star_rate_2608,\n                ROUND((rate_2608 - rate_2508) * 100, 4) AS yoy_pp_change\n            FROM cat\n            ORDER BY one_star_rate_2608 DESC",
+      "expected_result": {
+        "columns": [
+          "category",
+          "one_star_rate_2508",
+          "one_star_rate_2608",
+          "yoy_pp_change"
+        ],
+        "row_count": 5,
+        "rows": [
+          {
+            "category": "health_beauty",
+            "one_star_rate_2508": 0.076628,
+            "one_star_rate_2608": 0.09264,
+            "yoy_pp_change": 1.6011
+          },
+          {
+            "category": "computers_accessories",
+            "one_star_rate_2508": 0.09009,
+            "one_star_rate_2608": 0.086957,
+            "yoy_pp_change": -0.3134
+          },
+          {
+            "category": "bed_bath_table",
+            "one_star_rate_2508": 0.095556,
+            "one_star_rate_2608": 0.086081,
+            "yoy_pp_change": -0.9475
+          },
+          {
+            "category": "furniture_decor",
+            "one_star_rate_2508": 0.055794,
+            "one_star_rate_2608": 0.069536,
+            "yoy_pp_change": 1.3742
+          },
+          {
+            "category": "sports_leisure",
+            "one_star_rate_2508": 0.061017,
+            "one_star_rate_2608": 0.047493,
+            "yoy_pp_change": -1.3524
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q36",
+      "business_process": "售后评价",
+      "question_type": "同环比时间计算",
+      "question": "2026年1月至9月每月1星差评率及环比百分点变化趋势如何？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH m_rev AS (\n                SELECT\n                    order_purchase_month,\n                    COUNT(*) AS total_orders,\n                    SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) AS one_star_orders,\n                    SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 / COUNT(*) AS one_star_rate\n                FROM marts.fct_orders\n                WHERE order_purchase_month BETWEEN DATE '2026-01-01' AND DATE '2026-09-01'\n                GROUP BY order_purchase_month\n            )\n            SELECT\n                order_purchase_month,\n                total_orders,\n                one_star_orders,\n                ROUND(one_star_rate, 6) AS one_star_rate,\n                ROUND((one_star_rate - LAG(one_star_rate) OVER (ORDER BY order_purchase_month)) * 100, 4) AS mom_pp_change\n            FROM m_rev\n            ORDER BY order_purchase_month",
+      "expected_result": {
+        "columns": [
+          "order_purchase_month",
+          "total_orders",
+          "one_star_orders",
+          "one_star_rate",
+          "mom_pp_change"
+        ],
+        "row_count": 9,
+        "rows": [
+          {
+            "order_purchase_month": "2026-01-01",
+            "total_orders": 8715,
+            "one_star_orders": 1335,
+            "one_star_rate": 0.153184,
+            "mom_pp_change": null
+          },
+          {
+            "order_purchase_month": "2026-02-01",
+            "total_orders": 5121,
+            "one_star_orders": 552,
+            "one_star_rate": 0.107791,
+            "mom_pp_change": -4.5393
+          },
+          {
+            "order_purchase_month": "2026-03-01",
+            "total_orders": 7236,
+            "one_star_orders": 966,
+            "one_star_rate": 0.133499,
+            "mom_pp_change": 2.5708
+          },
+          {
+            "order_purchase_month": "2026-04-01",
+            "total_orders": 7302,
+            "one_star_orders": 1525,
+            "one_star_rate": 0.208847,
+            "mom_pp_change": 7.5348
+          },
+          {
+            "order_purchase_month": "2026-05-01",
+            "total_orders": 7092,
+            "one_star_orders": 864,
+            "one_star_rate": 0.121827,
+            "mom_pp_change": -8.7019
+          },
+          {
+            "order_purchase_month": "2026-06-01",
+            "total_orders": 7860,
+            "one_star_orders": 739,
+            "one_star_rate": 0.09402,
+            "mom_pp_change": -2.7807
+          },
+          {
+            "order_purchase_month": "2026-07-01",
+            "total_orders": 5525,
+            "one_star_orders": 472,
+            "one_star_rate": 0.08543,
+            "mom_pp_change": -0.859
+          },
+          {
+            "order_purchase_month": "2026-08-01",
+            "total_orders": 5828,
+            "one_star_orders": 457,
+            "one_star_rate": 0.078415,
+            "mom_pp_change": -0.7015
+          },
+          {
+            "order_purchase_month": "2026-09-01",
+            "total_orders": 8070,
+            "one_star_orders": 692,
+            "one_star_rate": 0.08575,
+            "mom_pp_change": 0.7335
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q37",
+      "business_process": "售后评价",
+      "question_type": "异动归因",
+      "question": "2026年8月送达延误订单（is_delivery_late = true）与准时订单各自贡献了多少1星差评订单，两者的1星差评率差距多大？",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                COALESCE(is_delivery_late, FALSE) AS is_delivery_late,\n                COUNT(*) AS order_count,\n                SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) AS one_star_orders,\n                ROUND(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 / COUNT(*), 6) AS one_star_rate,\n                ROUND(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END) * 1.0 /\n                    SUM(SUM(CASE WHEN has_one_star_review THEN 1 ELSE 0 END)) OVER (), 4) AS one_star_share\n            FROM marts.fct_orders\n            WHERE order_purchase_month = DATE '2026-08-01'\n            GROUP BY 1\n            ORDER BY is_delivery_late DESC",
+      "expected_result": {
+        "columns": [
+          "is_delivery_late",
+          "order_count",
+          "one_star_orders",
+          "one_star_rate",
+          "one_star_share"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "is_delivery_late": true,
+            "order_count": 144,
+            "one_star_orders": 55,
+            "one_star_rate": 0.381944,
+            "one_star_share": 0.1204
+          },
+          {
+            "is_delivery_late": false,
+            "order_count": 5684,
+            "one_star_orders": 402,
+            "one_star_rate": 0.070725,
+            "one_star_share": 0.8796
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q38",
+      "business_process": "售后评价",
+      "question_type": "异动归因",
+      "question": "2026年9月相比2026年8月，1星差评订单数增加，按商品品类（primary_product_category_en）拆解Top 10品类的差评增量与贡献率。",
+      "expected_tables": [
+        "marts.fct_orders"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    COALESCE(primary_product_category_en, 'unknown') AS category,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' AND has_one_star_review THEN 1 ELSE 0 END) AS aug_1star,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-09-01' AND has_one_star_review THEN 1 ELSE 0 END) AS sep_1star\n                FROM marts.fct_orders\n                WHERE order_purchase_month IN (DATE '2026-08-01', DATE '2026-09-01')\n                GROUP BY 1\n            ),\n            totals AS (\n                SELECT SUM(sep_1star - aug_1star) AS total_delta FROM base\n            )\n            SELECT\n                b.category,\n                b.aug_1star,\n                b.sep_1star,\n                b.sep_1star - b.aug_1star AS delta_1star,\n                ROUND((b.sep_1star - b.aug_1star) * 1.0 / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            ORDER BY delta_1star DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "category",
+          "aug_1star",
+          "sep_1star",
+          "delta_1star",
+          "contribution_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "category": "sports_leisure",
+            "aug_1star": 18,
+            "sep_1star": 46,
+            "delta_1star": 28,
+            "contribution_rate": 0.1191
+          },
+          {
+            "category": "telephony",
+            "aug_1star": 17,
+            "sep_1star": 36,
+            "delta_1star": 19,
+            "contribution_rate": 0.0809
+          },
+          {
+            "category": "bed_bath_table",
+            "aug_1star": 47,
+            "sep_1star": 65,
+            "delta_1star": 18,
+            "contribution_rate": 0.0766
+          },
+          {
+            "category": "housewares",
+            "aug_1star": 32,
+            "sep_1star": 47,
+            "delta_1star": 15,
+            "contribution_rate": 0.0638
+          },
+          {
+            "category": "furniture_decor",
+            "aug_1star": 21,
+            "sep_1star": 36,
+            "delta_1star": 15,
+            "contribution_rate": 0.0638
+          },
+          {
+            "category": "toys",
+            "aug_1star": 7,
+            "sep_1star": 22,
+            "delta_1star": 15,
+            "contribution_rate": 0.0638
+          },
+          {
+            "category": "baby",
+            "aug_1star": 12,
+            "sep_1star": 25,
+            "delta_1star": 13,
+            "contribution_rate": 0.0553
+          },
+          {
+            "category": "uncategorized",
+            "aug_1star": 11,
+            "sep_1star": 23,
+            "delta_1star": 12,
+            "contribution_rate": 0.0511
+          },
+          {
+            "category": "watches_gifts",
+            "aug_1star": 48,
+            "sep_1star": 60,
+            "delta_1star": 12,
+            "contribution_rate": 0.0511
+          },
+          {
+            "category": "food",
+            "aug_1star": 2,
+            "sep_1star": 10,
+            "delta_1star": 8,
+            "contribution_rate": 0.034
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q39",
+      "business_process": "售后评价",
+      "question_type": "血缘排查",
+      "question": "intermediate.int_order_reviews_agg 中有多少订单存在多条评价记录（review_count > 1），这些多评订单的平均评价数是多少？",
+      "lineage_target": "intermediate.int_order_reviews_agg",
+      "expected_tables": [
+        "intermediate.int_order_reviews_agg"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_reviewed_orders,\n                SUM(CASE WHEN review_count > 1 THEN 1 ELSE 0 END) AS multi_review_orders,\n                ROUND(AVG(CASE WHEN review_count > 1 THEN review_count END), 4) AS avg_reviews_when_multi\n            FROM intermediate.int_order_reviews_agg",
+      "expected_result": {
+        "columns": [
+          "total_reviewed_orders",
+          "multi_review_orders",
+          "avg_reviews_when_multi"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_reviewed_orders": 98096,
+            "multi_review_orders": 313,
+            "avg_reviews_when_multi": 2.0032
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q40",
+      "business_process": "售后评价",
+      "question_type": "血缘排查",
+      "question": "dim_products 中葡语品类翻译为英文品类后，已成功翻译的商品数与未翻译或未知品类的商品数各有多少？",
+      "lineage_target": "marts.dim_products",
+      "expected_tables": [
+        "marts.dim_products"
+      ],
+      "expected_sql": "SELECT\n                COUNT(*) AS total_products,\n                SUM(CASE WHEN product_category_name_en IS NOT NULL AND product_category_name_en != 'unknown' THEN 1 ELSE 0 END) AS translated_products,\n                SUM(CASE WHEN product_category_name_en IS NULL OR product_category_name_en = 'unknown' THEN 1 ELSE 0 END) AS unknown_or_null_products\n            FROM marts.dim_products",
+      "expected_result": {
+        "columns": [
+          "total_products",
+          "translated_products",
+          "unknown_or_null_products"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "total_products": 32951,
+            "translated_products": 32951,
+            "unknown_or_null_products": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q41",
+      "business_process": "商户授信预警",
+      "question_type": "口径反问",
+      "question": "2026年9月高风险授信商户有多少家？",
+      "clarification_note": "需区分2026年9月当月被评为high_risk的活跃商户数，以及截至9月历史累计曾触发过high_risk的商户数；本标准SQL返回当月与累计两项数字。",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "SELECT\n                COUNT(DISTINCT CASE WHEN order_purchase_month = DATE '2026-09-01' AND credit_risk_tier = 'high_risk' THEN seller_id END) AS sep_high_risk_sellers,\n                COUNT(DISTINCT CASE WHEN order_purchase_month <= DATE '2026-09-01' AND credit_risk_tier = 'high_risk' THEN seller_id END) AS cumulative_high_risk_sellers\n            FROM marts.mart_seller_credit_health",
+      "expected_result": {
+        "columns": [
+          "sep_high_risk_sellers",
+          "cumulative_high_risk_sellers"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "sep_high_risk_sellers": 298,
+            "cumulative_high_risk_sellers": 1850
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q42",
+      "business_process": "商户授信预警",
+      "question_type": "口径反问",
+      "question": "2026年9月高风险商户的发货超时率（late_ship_rate）均值是多少？",
+      "clarification_note": "需区分按商户算术平均的发货超时率与按订单量加权的整体发货超时率；本标准SQL同时计算两种口径。",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "SELECT\n                COUNT(DISTINCT seller_id) AS high_risk_sellers,\n                ROUND(AVG(late_ship_rate), 6) AS simple_avg_late_ship_rate,\n                ROUND(SUM(late_ship_orders_count) * 1.0 / NULLIF(SUM(active_orders_count), 0), 6) AS weighted_late_ship_rate\n            FROM marts.mart_seller_credit_health\n            WHERE order_purchase_month = DATE '2026-09-01'\n              AND credit_risk_tier = 'high_risk'",
+      "expected_result": {
+        "columns": [
+          "high_risk_sellers",
+          "simple_avg_late_ship_rate",
+          "weighted_late_ship_rate"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "high_risk_sellers": 298,
+            "simple_avg_late_ship_rate": 0.35174,
+            "weighted_late_ship_rate": 0.298639
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q43",
+      "business_process": "商户授信预警",
+      "question_type": "防膨胀连表",
+      "question": "不同授信风险等级（credit_risk_tier）商户在2026年9月的商户数、月均GMV、平均取消率、平均1星差评率与高分期占比分别是多少？",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "SELECT\n                credit_risk_tier,\n                COUNT(DISTINCT seller_id) AS seller_count,\n                ROUND(AVG(monthly_gmv), 2) AS avg_monthly_gmv,\n                ROUND(AVG(cancel_rate), 6) AS avg_cancel_rate,\n                ROUND(AVG(one_star_review_rate), 6) AS avg_one_star_rate,\n                ROUND(AVG(high_installment_rate), 6) AS avg_high_installment_rate\n            FROM marts.mart_seller_credit_health\n            WHERE order_purchase_month = DATE '2026-09-01'\n            GROUP BY credit_risk_tier\n            ORDER BY seller_count DESC",
+      "expected_result": {
+        "columns": [
+          "credit_risk_tier",
+          "seller_count",
+          "avg_monthly_gmv",
+          "avg_cancel_rate",
+          "avg_one_star_rate",
+          "avg_high_installment_rate"
+        ],
+        "row_count": 3,
+        "rows": [
+          {
+            "credit_risk_tier": "low_risk",
+            "seller_count": 840,
+            "avg_monthly_gmv": 782.43,
+            "avg_cancel_rate": 0.0,
+            "avg_one_star_rate": 0.006718,
+            "avg_high_installment_rate": 0.048291
+          },
+          {
+            "credit_risk_tier": "high_risk",
+            "seller_count": 298,
+            "avg_monthly_gmv": 850.25,
+            "avg_cancel_rate": 0.069188,
+            "avg_one_star_rate": 0.336445,
+            "avg_high_installment_rate": 0.154602
+          },
+          {
+            "credit_risk_tier": "medium_risk",
+            "seller_count": 260,
+            "avg_monthly_gmv": 1544.0,
+            "avg_cancel_rate": 0.002303,
+            "avg_one_star_rate": 0.057838,
+            "avg_high_installment_rate": 0.458801
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q44",
+      "business_process": "商户授信预警",
+      "question_type": "防膨胀连表",
+      "question": "通过招商漏斗入驻（is_funnel_acquired = true）与非漏斗入驻商户在2026年9月的各授信风险等级分布及月总GMV对比如何？",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "SELECT\n                is_funnel_acquired,\n                credit_risk_tier,\n                COUNT(DISTINCT seller_id) AS seller_count,\n                ROUND(SUM(monthly_gmv), 2) AS total_monthly_gmv\n            FROM marts.mart_seller_credit_health\n            WHERE order_purchase_month = DATE '2026-09-01'\n            GROUP BY is_funnel_acquired, credit_risk_tier\n            ORDER BY is_funnel_acquired DESC, seller_count DESC",
+      "expected_result": {
+        "columns": [
+          "is_funnel_acquired",
+          "credit_risk_tier",
+          "seller_count",
+          "total_monthly_gmv"
+        ],
+        "row_count": 6,
+        "rows": [
+          {
+            "is_funnel_acquired": true,
+            "credit_risk_tier": "low_risk",
+            "seller_count": 158,
+            "total_monthly_gmv": 129430.71
+          },
+          {
+            "is_funnel_acquired": true,
+            "credit_risk_tier": "high_risk",
+            "seller_count": 61,
+            "total_monthly_gmv": 51546.51
+          },
+          {
+            "is_funnel_acquired": true,
+            "credit_risk_tier": "medium_risk",
+            "seller_count": 46,
+            "total_monthly_gmv": 38484.2
+          },
+          {
+            "is_funnel_acquired": false,
+            "credit_risk_tier": "low_risk",
+            "seller_count": 682,
+            "total_monthly_gmv": 527807.99
+          },
+          {
+            "is_funnel_acquired": false,
+            "credit_risk_tier": "high_risk",
+            "seller_count": 237,
+            "total_monthly_gmv": 201827.5
+          },
+          {
+            "is_funnel_acquired": false,
+            "credit_risk_tier": "medium_risk",
+            "seller_count": 214,
+            "total_monthly_gmv": 362955.98
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q45",
+      "business_process": "商户授信预警",
+      "question_type": "同环比时间计算",
+      "question": "2026年9月各授信风险等级商户数相比2026年8月（环比）和2025年9月（同比）的增长率是多少？",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "WITH t AS (\n                SELECT\n                    credit_risk_tier,\n                    SUM(CASE WHEN order_purchase_month = DATE '2025-09-01' THEN 1 ELSE 0 END) AS cnt_2509,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' THEN 1 ELSE 0 END) AS cnt_2608,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-09-01' THEN 1 ELSE 0 END) AS cnt_2609\n                FROM marts.mart_seller_credit_health\n                WHERE order_purchase_month IN (DATE '2025-09-01', DATE '2026-08-01', DATE '2026-09-01')\n                GROUP BY credit_risk_tier\n            )\n            SELECT\n                credit_risk_tier,\n                cnt_2609,\n                ROUND((cnt_2609 - cnt_2608) * 1.0 / NULLIF(cnt_2608, 0), 4) AS mom_growth_rate,\n                ROUND((cnt_2609 - cnt_2509) * 1.0 / NULLIF(cnt_2509, 0), 4) AS yoy_growth_rate\n            FROM t\n            ORDER BY cnt_2609 DESC",
+      "expected_result": {
+        "columns": [
+          "credit_risk_tier",
+          "cnt_2609",
+          "mom_growth_rate",
+          "yoy_growth_rate"
+        ],
+        "row_count": 3,
+        "rows": [
+          {
+            "credit_risk_tier": "low_risk",
+            "cnt_2609": 840,
+            "mom_growth_rate": 0.1881,
+            "yoy_growth_rate": 1.24
+          },
+          {
+            "credit_risk_tier": "high_risk",
+            "cnt_2609": 298,
+            "mom_growth_rate": 0.2065,
+            "yoy_growth_rate": 1.0839
+          },
+          {
+            "credit_risk_tier": "medium_risk",
+            "cnt_2609": 260,
+            "mom_growth_rate": 0.07,
+            "yoy_growth_rate": 0.7931
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q46",
+      "business_process": "商户授信预警",
+      "question_type": "同环比时间计算",
+      "question": "2026年1月至9月高风险商户占比的月度环比变化趋势如何？",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "WITH m_risk AS (\n                SELECT\n                    order_purchase_month,\n                    COUNT(DISTINCT seller_id) AS active_sellers,\n                    COUNT(DISTINCT CASE WHEN credit_risk_tier = 'high_risk' THEN seller_id END) AS high_risk_sellers,\n                    COUNT(DISTINCT CASE WHEN credit_risk_tier = 'high_risk' THEN seller_id END) * 1.0 / COUNT(DISTINCT seller_id) AS high_risk_share\n                FROM marts.mart_seller_credit_health\n                WHERE order_purchase_month BETWEEN DATE '2026-01-01' AND DATE '2026-09-01'\n                GROUP BY order_purchase_month\n            )\n            SELECT\n                order_purchase_month,\n                active_sellers,\n                high_risk_sellers,\n                ROUND(high_risk_share, 6) AS high_risk_share,\n                ROUND((high_risk_share - LAG(high_risk_share) OVER (ORDER BY order_purchase_month)) * 100, 4) AS mom_pp_change\n            FROM m_risk\n            ORDER BY order_purchase_month",
+      "expected_result": {
+        "columns": [
+          "order_purchase_month",
+          "active_sellers",
+          "high_risk_sellers",
+          "high_risk_share",
+          "mom_pp_change"
+        ],
+        "row_count": 9,
+        "rows": [
+          {
+            "order_purchase_month": "2026-01-01",
+            "active_sellers": 999,
+            "high_risk_sellers": 343,
+            "high_risk_share": 0.343343,
+            "mom_pp_change": null
+          },
+          {
+            "order_purchase_month": "2026-02-01",
+            "active_sellers": 831,
+            "high_risk_sellers": 253,
+            "high_risk_share": 0.304452,
+            "mom_pp_change": -3.8891
+          },
+          {
+            "order_purchase_month": "2026-03-01",
+            "active_sellers": 969,
+            "high_risk_sellers": 332,
+            "high_risk_share": 0.342621,
+            "mom_pp_change": 3.8169
+          },
+          {
+            "order_purchase_month": "2026-04-01",
+            "active_sellers": 988,
+            "high_risk_sellers": 415,
+            "high_risk_share": 0.42004,
+            "mom_pp_change": 7.7419
+          },
+          {
+            "order_purchase_month": "2026-05-01",
+            "active_sellers": 1108,
+            "high_risk_sellers": 294,
+            "high_risk_share": 0.265343,
+            "mom_pp_change": -15.4698
+          },
+          {
+            "order_purchase_month": "2026-06-01",
+            "active_sellers": 1173,
+            "high_risk_sellers": 221,
+            "high_risk_share": 0.188406,
+            "mom_pp_change": -7.6937
+          },
+          {
+            "order_purchase_month": "2026-07-01",
+            "active_sellers": 1083,
+            "high_risk_sellers": 214,
+            "high_risk_share": 0.197599,
+            "mom_pp_change": 0.9193
+          },
+          {
+            "order_purchase_month": "2026-08-01",
+            "active_sellers": 1197,
+            "high_risk_sellers": 247,
+            "high_risk_share": 0.206349,
+            "mom_pp_change": 0.875
+          },
+          {
+            "order_purchase_month": "2026-09-01",
+            "active_sellers": 1398,
+            "high_risk_sellers": 298,
+            "high_risk_share": 0.213162,
+            "mom_pp_change": 0.6812
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q47",
+      "business_process": "商户授信预警",
+      "question_type": "异动归因",
+      "question": "2026年9月相比2026年8月，高风险商户数量变化按商户所在州（seller_state）拆解Top 10州的变化量及贡献率。",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "WITH base AS (\n                SELECT\n                    seller_state,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-08-01' AND credit_risk_tier = 'high_risk' THEN 1 ELSE 0 END) AS aug_hr,\n                    SUM(CASE WHEN order_purchase_month = DATE '2026-09-01' AND credit_risk_tier = 'high_risk' THEN 1 ELSE 0 END) AS sep_hr\n                FROM marts.mart_seller_credit_health\n                WHERE order_purchase_month IN (DATE '2026-08-01', DATE '2026-09-01')\n                GROUP BY seller_state\n            ),\n            totals AS (\n                SELECT SUM(sep_hr - aug_hr) AS total_delta FROM base\n            )\n            SELECT\n                b.seller_state,\n                b.aug_hr,\n                b.sep_hr,\n                b.sep_hr - b.aug_hr AS delta_hr,\n                ROUND((b.sep_hr - b.aug_hr) * 1.0 / NULLIF(t.total_delta, 0), 4) AS contribution_rate\n            FROM base b\n            CROSS JOIN totals t\n            WHERE b.aug_hr > 0 OR b.sep_hr > 0\n            ORDER BY ABS(delta_hr) DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "seller_state",
+          "aug_hr",
+          "sep_hr",
+          "delta_hr",
+          "contribution_rate"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "seller_state": "SP",
+            "aug_hr": 156,
+            "sep_hr": 181,
+            "delta_hr": 25,
+            "contribution_rate": 0.4902
+          },
+          {
+            "seller_state": "MG",
+            "aug_hr": 18,
+            "sep_hr": 25,
+            "delta_hr": 7,
+            "contribution_rate": 0.1373
+          },
+          {
+            "seller_state": "RJ",
+            "aug_hr": 10,
+            "sep_hr": 17,
+            "delta_hr": 7,
+            "contribution_rate": 0.1373
+          },
+          {
+            "seller_state": "GO",
+            "aug_hr": 0,
+            "sep_hr": 4,
+            "delta_hr": 4,
+            "contribution_rate": 0.0784
+          },
+          {
+            "seller_state": "DF",
+            "aug_hr": 4,
+            "sep_hr": 7,
+            "delta_hr": 3,
+            "contribution_rate": 0.0588
+          },
+          {
+            "seller_state": "RS",
+            "aug_hr": 7,
+            "sep_hr": 10,
+            "delta_hr": 3,
+            "contribution_rate": 0.0588
+          },
+          {
+            "seller_state": "PB",
+            "aug_hr": 0,
+            "sep_hr": 2,
+            "delta_hr": 2,
+            "contribution_rate": 0.0392
+          },
+          {
+            "seller_state": "PR",
+            "aug_hr": 26,
+            "sep_hr": 28,
+            "delta_hr": 2,
+            "contribution_rate": 0.0392
+          },
+          {
+            "seller_state": "CE",
+            "aug_hr": 3,
+            "sep_hr": 1,
+            "delta_hr": -2,
+            "contribution_rate": -0.0392
+          },
+          {
+            "seller_state": "SC",
+            "aug_hr": 19,
+            "sep_hr": 17,
+            "delta_hr": -2,
+            "contribution_rate": -0.0392
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q48",
+      "business_process": "商户授信预警",
+      "question_type": "异动归因",
+      "question": "2026年9月高风险商户按招商行业类目（business_segment，空值归为unclassified）拆解的高风险商户数与月度GMV风险敞口Top 10是哪些？",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "SELECT\n                COALESCE(business_segment, 'unclassified') AS business_segment,\n                COUNT(DISTINCT seller_id) AS high_risk_sellers,\n                ROUND(SUM(monthly_gmv), 2) AS risk_gmv_exposure\n            FROM marts.mart_seller_credit_health\n            WHERE order_purchase_month = DATE '2026-09-01'\n              AND credit_risk_tier = 'high_risk'\n            GROUP BY 1\n            ORDER BY risk_gmv_exposure DESC\n            LIMIT 10",
+      "expected_result": {
+        "columns": [
+          "business_segment",
+          "high_risk_sellers",
+          "risk_gmv_exposure"
+        ],
+        "row_count": 10,
+        "rows": [
+          {
+            "business_segment": "unclassified",
+            "high_risk_sellers": 237,
+            "risk_gmv_exposure": 201827.5
+          },
+          {
+            "business_segment": "health_beauty",
+            "high_risk_sellers": 8,
+            "risk_gmv_exposure": 18606.99
+          },
+          {
+            "business_segment": "audio_video_electronics",
+            "high_risk_sellers": 6,
+            "risk_gmv_exposure": 8150.55
+          },
+          {
+            "business_segment": "home_decor",
+            "high_risk_sellers": 12,
+            "risk_gmv_exposure": 6354.75
+          },
+          {
+            "business_segment": "construction_tools_house_garden",
+            "high_risk_sellers": 5,
+            "risk_gmv_exposure": 5768.05
+          },
+          {
+            "business_segment": "bags_backpacks",
+            "high_risk_sellers": 1,
+            "risk_gmv_exposure": 2230.05
+          },
+          {
+            "business_segment": "car_accessories",
+            "high_risk_sellers": 4,
+            "risk_gmv_exposure": 2115.96
+          },
+          {
+            "business_segment": "home_office_furniture",
+            "high_risk_sellers": 1,
+            "risk_gmv_exposure": 1276.48
+          },
+          {
+            "business_segment": "watches",
+            "high_risk_sellers": 1,
+            "risk_gmv_exposure": 1156.5
+          },
+          {
+            "business_segment": "pet",
+            "high_risk_sellers": 2,
+            "risk_gmv_exposure": 1141.39
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q49",
+      "business_process": "商户授信预警",
+      "question_type": "血缘排查",
+      "question": "核对2026年9月 mart_seller_credit_health 的 monthly_gmv 总和与 fct_orders 的 placed_gmv 总和是否一致。",
+      "lineage_target": "marts.mart_seller_credit_health",
+      "expected_tables": [
+        "marts.mart_seller_credit_health",
+        "marts.fct_orders"
+      ],
+      "expected_sql": "SELECT\n                ROUND((SELECT COALESCE(SUM(monthly_gmv), 0) FROM marts.mart_seller_credit_health WHERE order_purchase_month = DATE '2026-09-01'), 2) AS credit_health_gmv,\n                ROUND((SELECT COALESCE(SUM(placed_gmv), 0) FROM marts.fct_orders WHERE order_purchase_month = DATE '2026-09-01'), 2) AS fct_orders_placed_gmv,\n                ROUND(ABS(\n                    (SELECT COALESCE(SUM(monthly_gmv), 0) FROM marts.mart_seller_credit_health WHERE order_purchase_month = DATE '2026-09-01') -\n                    (SELECT COALESCE(SUM(placed_gmv), 0) FROM marts.fct_orders WHERE order_purchase_month = DATE '2026-09-01')\n                ), 4) AS abs_diff",
+      "expected_result": {
+        "columns": [
+          "credit_health_gmv",
+          "fct_orders_placed_gmv",
+          "abs_diff"
+        ],
+        "row_count": 1,
+        "rows": [
+          {
+            "credit_health_gmv": 1312052.89,
+            "fct_orders_placed_gmv": 1328075.32,
+            "abs_diff": 16022.43
+          }
+        ]
+      }
+    },
+    {
+      "id": "Q50",
+      "business_process": "商户授信预警",
+      "question_type": "血缘排查",
+      "question": "mart_seller_credit_health 中通过招商漏斗入驻（is_funnel_acquired = true）的商户有多少家？其与非漏斗商户在授信宽表中的商户-月记录数及累计GMV分别是多少？",
+      "lineage_target": "marts.mart_seller_credit_health",
+      "expected_tables": [
+        "marts.mart_seller_credit_health"
+      ],
+      "expected_sql": "SELECT\n                is_funnel_acquired,\n                COUNT(*) AS seller_month_records,\n                COUNT(DISTINCT seller_id) AS distinct_sellers,\n                ROUND(SUM(monthly_gmv), 2) AS total_gmv\n            FROM marts.mart_seller_credit_health\n            GROUP BY is_funnel_acquired\n            ORDER BY is_funnel_acquired DESC",
+      "expected_result": {
+        "columns": [
+          "is_funnel_acquired",
+          "seller_month_records",
+          "distinct_sellers",
+          "total_gmv"
+        ],
+        "row_count": 2,
+        "rows": [
+          {
+            "is_funnel_acquired": true,
+            "seller_month_records": 1084,
+            "distinct_sellers": 380,
+            "total_gmv": 775815.63
+          },
+          {
+            "is_funnel_acquired": false,
+            "seller_month_records": 15578,
+            "distinct_sellers": 2715,
+            "total_gmv": 15067737.61
+          }
+        ]
+      }
+    }
+  ]
+}

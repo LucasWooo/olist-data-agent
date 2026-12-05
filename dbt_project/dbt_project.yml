@@ -1,0 +1,32 @@
+name: "olist_dw"
+version: "1.0.0"
+config-version: 2
+
+profile: "olist_dw"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # 2018-10-17 -> 2026-11-30 = 2966 days
+  date_shift_days: 2966
+
+models:
+  olist_dw:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts

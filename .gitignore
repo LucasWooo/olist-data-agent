@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/raw/*.csv
+data/warehouse/*.duckdb
+data/warehouse/*.duckdb.wal
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+dbt_project/.user.yml
+.env
+.env.*
+!.env.example
+.DS_Store
+eval/reports/*.json
+!eval/reports/.gitkeep
