@@ -11,12 +11,14 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+load_dotenv(ROOT_DIR / ".env", override=False)
 
-from agent.client import DataAgentClient, LLMConfig
+from agent.client import DataAgentClient, LLMConfig, fetch_available_models
 from agent.disambiguator import DisambiguationResult
 from eval.question_bank import QuestionBank, QuestionVerificationError
 from mcp_server.config import WarehouseConfig, load_config
@@ -46,6 +48,10 @@ def _init_session_state() -> None:
         st.session_state.session_base_url = ""
     if "session_model" not in st.session_state:
         st.session_state.session_model = ""
+    if "session_available_models" not in st.session_state:
+        st.session_state.session_available_models = []
+    if "session_models_error" not in st.session_state:
+        st.session_state.session_models_error = None
     if "profile_result" not in st.session_state:
         st.session_state.profile_result = None
 
@@ -655,9 +661,19 @@ def main() -> None:
             key="nav_view",
         )
         st.divider()
-        with st.expander("🔑 大模型 API Key 配置（可选）", expanded=False):
+        with st.expander("🔑 大模型与在线模型选择", expanded=False):
+            env_probe = LLMConfig.from_env(
+                api_key=st.session_state.session_api_key.strip() or None,
+                base_url=st.session_state.session_base_url.strip() or None,
+                model=st.session_state.session_model.strip() or None,
+            )
+            if env_probe.is_configured:
+                st.caption(f"已检测到密钥 ({env_probe.provider})，接口: {env_probe.base_url or '默认'}")
+            else:
+                st.caption("未检测到密钥，当前使用离线演示模式")
+
             st.session_state.session_api_key = st.text_input(
-                "API Key (OpenAI / DeepSeek / DashScope)",
+                "API Key (Command Code / OpenAI / DeepSeek / DashScope)",
                 value=st.session_state.session_api_key,
                 type="password",
             )
@@ -665,10 +681,35 @@ def main() -> None:
                 "Base URL（留空使用默认）",
                 value=st.session_state.session_base_url,
             )
-            st.session_state.session_model = st.text_input(
-                "模型名称（留空自动匹配）",
-                value=st.session_state.session_model,
-            )
+
+            if st.button("🔄 获取在线模型列表", key="fetch_models_btn", use_container_width=True):
+                probe_cfg = LLMConfig.from_env(
+                    api_key=st.session_state.session_api_key.strip() or None,
+                    base_url=st.session_state.session_base_url.strip() or None,
+                )
+                models, err = fetch_available_models(probe_cfg)
+                st.session_state.session_available_models = models
+                st.session_state.session_models_error = err
+
+            if st.session_state.session_models_error:
+                st.warning(st.session_state.session_models_error)
+
+            avail = st.session_state.session_available_models
+            if avail:
+                current_m = st.session_state.session_model or env_probe.model
+                default_idx = avail.index(current_m) if current_m in avail else 0
+                chosen_model = st.selectbox(
+                    f"选择在线模型（共 {len(avail)} 个）",
+                    options=avail,
+                    index=default_idx,
+                    key="online_model_select",
+                )
+                st.session_state.session_model = chosen_model
+            else:
+                st.session_state.session_model = st.text_input(
+                    "模型名称（留空自动匹配，或先点击上方获取列表）",
+                    value=st.session_state.session_model,
+                )
 
     agent, is_live_llm = _build_agent(cfg)
 

@@ -293,6 +293,56 @@ def test_llm_config_env_loading(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg_cc.base_url == "https://api.commandcode.ai/provider/v1"
 
 
+def test_fetch_available_models(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agent.client import fetch_available_models
+
+    # 1. Unconfigured key -> clear message
+    off_models, off_err = fetch_available_models(LLMConfig(api_key=None))
+    assert off_models == []
+    assert off_err is not None
+
+    # 2. Mocked Command Code /models endpoint
+    class _MockResp:
+        def __init__(self, payload: dict[str, Any], status: int = 200) -> None:
+            self._payload = payload
+            self.status_code = status
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                import httpx
+                req = httpx.Request("GET", "https://api.commandcode.ai/provider/v1/models")
+                resp = httpx.Response(self.status_code, request=req)
+                raise httpx.HTTPStatusError("err", request=req, response=resp)
+
+        def json(self) -> dict[str, Any]:
+            return self._payload
+
+    captured: dict[str, Any] = {}
+
+    def _fake_get(url: str, headers: dict[str, str], timeout: float) -> _MockResp:
+        captured["url"] = url
+        captured["auth"] = headers.get("Authorization")
+        return _MockResp({"data": [{"id": "gpt-4o-mini"}, {"id": "claude-3-7-sonnet"}, {"id": "gpt-4o-mini"}]})
+
+    monkeypatch.setattr("agent.client.httpx.get", _fake_get)
+    models, err = fetch_available_models(
+        LLMConfig(api_key="sk-cc-demo", base_url="https://api.commandcode.ai/provider/v1", provider="command_code")
+    )
+    assert err is None
+    assert models == ["claude-3-7-sonnet", "gpt-4o-mini"]
+    assert captured["url"] == "https://api.commandcode.ai/provider/v1/models"
+    assert captured["auth"] == "Bearer sk-cc-demo"
+
+    # 3. HTTP error -> graceful message
+    monkeypatch.setattr(
+        "agent.client.httpx.get",
+        lambda *args, **kwargs: _MockResp({}, status=401),
+    )
+    err_models, err_msg = fetch_available_models(LLMConfig(api_key="bad-key"))
+    assert err_models == []
+    assert "401" in (err_msg or "")
+
+
 def test_agent_client_end_to_end_offline_hook(generic_warehouse: WarehouseConfig) -> None:
     evo = InMemoryEvolutionStore()
 

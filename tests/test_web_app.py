@@ -24,7 +24,9 @@ def test_all_four_views_render_without_exception() -> None:
         assert not at.exception, f"Exception in view '{label}': {at.exception}"
 
 
-def test_view1_offline_self_healing_demo_flow() -> None:
+def test_view1_offline_self_healing_demo_flow(monkeypatch) -> None:
+    for key in ("COMMAND_CODE_API_KEY", "OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DASHSCOPE_API_KEY"):
+        monkeypatch.setenv(key, "")
     at = AppTest.from_file(APP_PATH, default_timeout=20)
     at.run()
     assert not at.exception

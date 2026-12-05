@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+import httpx
 from openai import OpenAI
 
 import agent.attribution  # noqa: F401 - registers generic attribution handler into mcp_server.attribution
@@ -90,6 +91,46 @@ class LLMConfig:
     @property
     def is_configured(self) -> bool:
         return bool(self.api_key and self.api_key.strip())
+
+
+def fetch_available_models(
+    llm_config: LLMConfig,
+    timeout: float = 10.0,
+) -> tuple[list[str], str | None]:
+    """Fetch available model IDs from an OpenAI-compatible `/models` endpoint."""
+    if not llm_config.is_configured:
+        return [], "请先在 .env 或侧边栏配置 API Key"
+
+    base = (llm_config.base_url or "https://api.openai.com/v1").rstrip("/")
+    url = f"{base}/models"
+    headers = {"Authorization": f"Bearer {llm_config.api_key.strip()}"}
+
+    try:
+        resp = httpx.get(url, headers=headers, timeout=timeout)
+        resp.raise_for_status()
+        payload = resp.json()
+    except httpx.HTTPStatusError as exc:
+        return [], f"模型列表请求失败 (HTTP {exc.response.status_code})"
+    except Exception as exc:
+        return [], f"模型列表请求异常: {type(exc).__name__}"
+
+    raw_items: list[Any] = []
+    if isinstance(payload, dict) and isinstance(payload.get("data"), list):
+        raw_items = payload["data"]
+    elif isinstance(payload, list):
+        raw_items = payload
+
+    models: list[str] = []
+    seen: set[str] = set()
+    for item in raw_items:
+        mid = item.get("id") if isinstance(item, dict) else (str(item) if isinstance(item, str) else None)
+        if mid and mid not in seen:
+            seen.add(mid)
+            models.append(mid)
+
+    if not models:
+        return [], "接口返回成功，但未解析到可用模型列表"
+    return sorted(models), None
 
 
 class MCPWarehouseAdapter:

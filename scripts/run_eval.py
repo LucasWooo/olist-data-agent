@@ -790,6 +790,9 @@ def run_three_round_comparison(
 
 
 def main() -> None:
+    from dotenv import load_dotenv
+
+    load_dotenv(ROOT / ".env", override=False)
     parser = argparse.ArgumentParser(description="Run automated result-comparison evaluation.")
     parser.add_argument("--questions", default=str(DEFAULT_SEED_PATH), help="Path to question bank JSON.")
     parser.add_argument("--db", default=str(DEFAULT_DB_PATH), help="Path to DuckDB warehouse.")
