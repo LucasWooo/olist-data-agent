@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-05T00:14:43.580470+00:00",
-  "total_nodes": 43,
-  "total_edges": 81,
+  "total_nodes": 47,
+  "total_edges": 100,
   "nodes": {
     "raw.raw_orders": {
       "name": "raw_orders",
@@ -628,6 +628,46 @@
       "metric_type": "ratio",
       "granularity": "seller_month",
       "is_custom": false
+    },
+    "metric.delivered_orders_count": {
+      "id": "metric.delivered_orders_count",
+      "type": "metric",
+      "name": "delivered_orders_count",
+      "display_name": "已履约订单量",
+      "base_table": "marts.fct_orders",
+      "metric_type": "additive",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.avg_order_value": {
+      "id": "metric.avg_order_value",
+      "type": "metric",
+      "name": "avg_order_value",
+      "display_name": "已履约客单价",
+      "base_table": "marts.fct_orders",
+      "metric_type": "ratio",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.on_time_delivery_rate": {
+      "id": "metric.on_time_delivery_rate",
+      "type": "metric",
+      "name": "on_time_delivery_rate",
+      "display_name": "准时送达率",
+      "base_table": "marts.fct_orders",
+      "metric_type": "ratio",
+      "granularity": "order",
+      "is_custom": false
+    },
+    "metric.cancel_rate": {
+      "id": "metric.cancel_rate",
+      "type": "metric",
+      "name": "cancel_rate",
+      "display_name": "订单取消率",
+      "base_table": "marts.fct_orders",
+      "metric_type": "ratio",
+      "granularity": "order",
+      "is_custom": false
     }
   },
   "edges": [
@@ -1079,6 +1119,139 @@
       "source_table": "marts.mart_seller_credit_health",
       "source_column": "order_purchase_month",
       "target": "metric.seller_one_star_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_delivered",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_delivered",
+      "target": "metric.delivered_orders_count",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.delivered_orders_count",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.delivered_orders_count",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_payment_type",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_payment_type",
+      "target": "metric.delivered_orders_count",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.delivered_gmv",
+      "source_table": "marts.fct_orders",
+      "source_column": "delivered_gmv",
+      "target": "metric.avg_order_value",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_delivered",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_delivered",
+      "target": "metric.avg_order_value",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.avg_order_value",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.avg_order_value",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_payment_type",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_payment_type",
+      "target": "metric.avg_order_value",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_delivery_late",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_delivery_late",
+      "target": "metric.on_time_delivery_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_delivered",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_delivered",
+      "target": "metric.on_time_delivery_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.order_delivered_customer_date",
+      "source_table": "marts.fct_orders",
+      "source_column": "order_delivered_customer_date",
+      "target": "metric.on_time_delivery_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.on_time_delivery_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_seller_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_seller_state",
+      "target": "metric.on_time_delivery_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.on_time_delivery_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.is_canceled",
+      "source_table": "marts.fct_orders",
+      "source_column": "is_canceled",
+      "target": "metric.cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.customer_state",
+      "source_table": "marts.fct_orders",
+      "source_column": "customer_state",
+      "target": "metric.cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_product_category_en",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_product_category_en",
+      "target": "metric.cancel_rate",
+      "relationship": "metric_dependency"
+    },
+    {
+      "source": "marts.fct_orders.primary_payment_type",
+      "source_table": "marts.fct_orders",
+      "source_column": "primary_payment_type",
+      "target": "metric.cancel_rate",
       "relationship": "metric_dependency"
     }
   ]

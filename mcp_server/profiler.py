@@ -299,13 +299,20 @@ def profile_duckdb(
                         "filter_condition": None,
                         "metric_type": "additive",
                         "drill_down_dimensions": drill_dims,
+                        "tier": "draft",
                     }
                 )
                 for mcol in numeric_measures[:5]:
+                    m_name = mcol if mcol.lower().startswith("total_") else f"total_{mcol}"
+                    m_disp = (
+                        mcol.replace("_", " ").title()
+                        if mcol.lower().startswith("total_")
+                        else f"Total {mcol.replace('_', ' ').title()}"
+                    )
                     draft_metrics.append(
                         {
-                            "name": f"total_{mcol}",
-                            "display_name": f"Total {mcol.replace('_', ' ').title()}",
+                            "name": m_name,
+                            "display_name": m_disp,
                             "synonyms": [f"sum of {mcol}", f"total {mcol}"],
                             "sql_expression": f"SUM({mcol})",
                             "base_table": full_name,
@@ -313,6 +320,7 @@ def profile_duckdb(
                             "filter_condition": None,
                             "metric_type": "additive",
                             "drill_down_dimensions": drill_dims,
+                            "tier": "draft",
                         }
                     )
 

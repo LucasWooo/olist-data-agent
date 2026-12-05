@@ -199,7 +199,9 @@
         "order_purchase_date",
         "order_purchase_month",
         "shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_price",
@@ -220,7 +222,9 @@
         "order_purchase_date",
         "order_purchase_month",
         "shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_freight_value",
@@ -241,7 +245,9 @@
         "order_purchase_date",
         "order_purchase_month",
         "shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_total_item_value",
@@ -262,7 +268,9 @@
         "order_purchase_date",
         "order_purchase_month",
         "shipping_limit_date"
-      ]
+      ],
+      "tier": "deprecated",
+      "domain": "探测归档"
     },
     {
       "name": "orders_count",
@@ -301,7 +309,9 @@
         "order_delivered_customer_date",
         "order_estimated_delivery_date",
         "min_shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_items_count",
@@ -340,7 +350,9 @@
         "order_delivered_customer_date",
         "order_estimated_delivery_date",
         "min_shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_distinct_products_count",
@@ -379,7 +391,9 @@
         "order_delivered_customer_date",
         "order_estimated_delivery_date",
         "min_shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_distinct_sellers_count",
@@ -418,7 +432,9 @@
         "order_delivered_customer_date",
         "order_estimated_delivery_date",
         "min_shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_total_payment_value",
@@ -457,7 +473,9 @@
         "order_delivered_customer_date",
         "order_estimated_delivery_date",
         "min_shipping_limit_date"
-      ]
+      ],
+      "tier": "deprecated",
+      "domain": "探测归档"
     },
     {
       "name": "total_max_payment_installments",
@@ -496,7 +514,9 @@
         "order_delivered_customer_date",
         "order_estimated_delivery_date",
         "min_shipping_limit_date"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "monthly_business_kpis_count",
@@ -513,7 +533,9 @@
       "drill_down_dimensions": [
         "canceled_orders",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_total_orders",
@@ -530,7 +552,9 @@
       "drill_down_dimensions": [
         "canceled_orders",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "deprecated",
+      "domain": "探测归档"
     },
     {
       "name": "total_delivered_orders",
@@ -547,7 +571,9 @@
       "drill_down_dimensions": [
         "canceled_orders",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_canceled_orders",
@@ -564,7 +590,9 @@
       "drill_down_dimensions": [
         "canceled_orders",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_perfect_orders",
@@ -581,7 +609,9 @@
       "drill_down_dimensions": [
         "canceled_orders",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_unique_customers",
@@ -598,7 +628,9 @@
       "drill_down_dimensions": [
         "canceled_orders",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "seller_credit_health_count",
@@ -619,7 +651,9 @@
         "canceled_orders_count",
         "credit_risk_tier",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_declared_monthly_revenue",
@@ -640,7 +674,9 @@
         "canceled_orders_count",
         "credit_risk_tier",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_active_orders_count",
@@ -661,7 +697,9 @@
         "canceled_orders_count",
         "credit_risk_tier",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_items_sold_count",
@@ -682,7 +720,9 @@
         "canceled_orders_count",
         "credit_risk_tier",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_monthly_gmv",
@@ -703,7 +743,9 @@
         "canceled_orders_count",
         "credit_risk_tier",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "total_canceled_orders_count",
@@ -724,11 +766,13 @@
         "canceled_orders_count",
         "credit_risk_tier",
         "order_purchase_month"
-      ]
+      ],
+      "tier": "draft",
+      "domain": "探测草稿"
     },
     {
       "name": "placed_gmv",
-      "display_name": "下单成交额 (Placed GMV)",
+      "display_name": "下单成交额",
       "synonyms": [
         "下单成交额",
         "下单GMV",
@@ -765,11 +809,24 @@
           "table": "marts.fct_orders",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "交易营收",
+      "level": 1,
+      "parent_metric": "delivered_gmv",
+      "edge_type": "driver",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.05,
+      "format": "currency_brl",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "全量下单口径（含取消单），与实际签收成交额差额反映履约流失。",
+      "starter_questions": [
+        "下单成交额与实际签收成交额的差距主要出在哪些州？"
       ]
     },
     {
       "name": "approved_gmv",
-      "display_name": "支付确认成交额 (Approved GMV)",
+      "display_name": "支付确认成交额",
       "synonyms": [
         "支付确认成交额",
         "支付GMV",
@@ -811,11 +868,24 @@
           "table": "marts.fct_orders",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "交易营收",
+      "level": 1,
+      "parent_metric": "delivered_gmv",
+      "edge_type": "driver",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.05,
+      "format": "currency_brl",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "支付审核通过后的订单成交额，用于核算支付转化率。",
+      "starter_questions": [
+        "各支付方式的支付确认成交额占比是多少？"
       ]
     },
     {
       "name": "delivered_gmv",
-      "display_name": "实际签收成交额 (Delivered GMV)",
+      "display_name": "实际签收成交额",
       "synonyms": [
         "实际签收成交额",
         "签收GMV",
@@ -852,6 +922,20 @@
           "table": "marts.fct_orders",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "交易营收",
+      "level": 0,
+      "parent_metric": null,
+      "edge_type": "identity",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.05,
+      "format": "currency_brl",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "仅统计已送达(delivered)订单的成交额，严禁与未完成订单混算。",
+      "starter_questions": [
+        "最新完整账期哪个州对实际签收成交额贡献最大？",
+        "最近几个月的实际签收成交额趋势如何？"
       ]
     },
     {
@@ -892,6 +976,19 @@
           "table": "marts.fct_orders",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "履约供应链",
+      "level": 1,
+      "parent_metric": "perfect_order_rate",
+      "edge_type": "driver",
+      "direction": "lower_is_better",
+      "alert_threshold_pct": 0.03,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "衡量商户交接物流是否超过承诺发货截止时间，须过滤已送达订单。",
+      "starter_questions": [
+        "哪些品类的商户备货延误率最高？"
       ]
     },
     {
@@ -937,6 +1034,19 @@
           "table": "marts.fct_orders",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "履约供应链",
+      "level": 1,
+      "parent_metric": "perfect_order_rate",
+      "edge_type": "driver",
+      "direction": "lower_is_better",
+      "alert_threshold_pct": 0.03,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "衡量实际签收是否晚于预计送达时间，优先按 customer_state 切片。",
+      "starter_questions": [
+        "各州干线物流延误率对比是多少？"
       ]
     },
     {
@@ -966,6 +1076,19 @@
           "table": "marts.dim_customers",
           "column": "customer_state"
         }
+      ],
+      "tier": "certified",
+      "domain": "交易营收",
+      "level": 1,
+      "parent_metric": "delivered_gmv",
+      "edge_type": "driver",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.02,
+      "format": "percent",
+      "default_time_col": "first_order_date",
+      "ai_hint": "必须基于 dim_customers 中的全局唯一客户编号 customer_unique_id 计算。",
+      "starter_questions": [
+        "各州客户复购率有什么差异？"
       ]
     },
     {
@@ -1004,6 +1127,19 @@
           "table": "marts.fct_orders",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "履约供应链",
+      "level": 0,
+      "parent_metric": null,
+      "edge_type": "identity",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.03,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "同时满足准时送达且获5星好评的订单占比，已过滤 delivered 订单。",
+      "starter_questions": [
+        "影响完美订单率下滑的主要区域有哪些？"
       ]
     },
     {
@@ -1043,6 +1179,19 @@
           "table": "marts.mart_seller_credit_health",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "商户授信风控",
+      "level": 0,
+      "parent_metric": null,
+      "edge_type": "identity",
+      "direction": "lower_is_better",
+      "alert_threshold_pct": 0.03,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "源自 mart_seller_credit_health，监控商户经营恶化与授信违约风险。",
+      "starter_questions": [
+        "高风险授信商户主要集中在哪些州和类目？"
       ]
     },
     {
@@ -1086,6 +1235,19 @@
           "table": "marts.mart_seller_credit_health",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "商户授信风控",
+      "level": 1,
+      "parent_metric": "seller_high_risk_rate",
+      "edge_type": "driver",
+      "direction": "lower_is_better",
+      "alert_threshold_pct": 0.02,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "商户月度订单取消占比，是商户库存与履约异常的先行风控信号。",
+      "starter_questions": [
+        "高风险商户的订单取消率平均是多少？"
       ]
     },
     {
@@ -1129,6 +1291,235 @@
           "table": "marts.mart_seller_credit_health",
           "column": "order_purchase_month"
         }
+      ],
+      "tier": "certified",
+      "domain": "商户授信风控",
+      "level": 1,
+      "parent_metric": "seller_high_risk_rate",
+      "edge_type": "driver",
+      "direction": "lower_is_better",
+      "alert_threshold_pct": 0.02,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "1星差评率飙升常伴随货不对板或资金链紧张，用于贷中风险预警。",
+      "starter_questions": [
+        "哪些行业的商户1星差评率最高？"
+      ]
+    },
+    {
+      "name": "delivered_orders_count",
+      "display_name": "已履约订单量",
+      "synonyms": [
+        "已送达订单数",
+        "有效订单量"
+      ],
+      "description": "已送达完成的订单总笔数",
+      "sql_expression": "SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "additive",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "primary_payment_type"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "is_delivered"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_payment_type"
+        }
+      ],
+      "tier": "certified",
+      "domain": "交易营收",
+      "level": 1,
+      "parent_metric": "delivered_gmv",
+      "edge_type": "identity",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.05,
+      "format": "integer",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "仅统计 is_delivered 为真的订单笔数，与 delivered_gmv = delivered_orders_count * avg_order_value 构成恒等式。",
+      "starter_questions": [
+        "各州已履约订单量排名前五的是哪些？"
+      ]
+    },
+    {
+      "name": "avg_order_value",
+      "display_name": "已履约客单价",
+      "synonyms": [
+        "客单价",
+        "AOV"
+      ],
+      "description": "已送达订单的平均每单成交金额",
+      "sql_expression": "SUM(delivered_gmv) / NULLIF(SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END), 0)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "primary_payment_type"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "delivered_gmv"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "is_delivered"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_payment_type"
+        }
+      ],
+      "tier": "certified",
+      "domain": "交易营收",
+      "level": 1,
+      "parent_metric": "delivered_gmv",
+      "edge_type": "identity",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.05,
+      "format": "currency_brl",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "Olist 客单价呈明显右偏分布，分析地区差异时须注意高客单长尾影响。",
+      "starter_questions": [
+        "各支付方式的已履约客单价分别是多少？"
+      ]
+    },
+    {
+      "name": "on_time_delivery_rate",
+      "display_name": "准时送达率",
+      "synonyms": [
+        "准时率",
+        "履约准时率"
+      ],
+      "description": "已送达订单中未晚于预计送达时间的订单占比",
+      "sql_expression": "100.0 * SUM(CASE WHEN NOT is_delivery_late THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": "is_delivered = TRUE AND order_delivered_customer_date IS NOT NULL",
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_seller_state",
+        "primary_product_category_en"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "is_delivery_late"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "is_delivered"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "order_delivered_customer_date"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_seller_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        }
+      ],
+      "tier": "certified",
+      "domain": "履约供应链",
+      "level": 0,
+      "parent_metric": null,
+      "edge_type": "identity",
+      "direction": "higher_is_better",
+      "alert_threshold_pct": 0.02,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "必须过滤已送达且送达时间非空的订单；与干线物流延误率互补。",
+      "starter_questions": [
+        "哪些州的准时送达率下滑最明显？"
+      ]
+    },
+    {
+      "name": "cancel_rate",
+      "display_name": "订单取消率",
+      "synonyms": [
+        "取消率",
+        "撤单率"
+      ],
+      "description": "全量订单中被取消的订单占比",
+      "sql_expression": "100.0 * SUM(CASE WHEN is_canceled THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0)",
+      "base_table": "marts.fct_orders",
+      "granularity": "order",
+      "filter_condition": null,
+      "metric_type": "ratio",
+      "drill_down_dimensions": [
+        "customer_state",
+        "primary_product_category_en",
+        "primary_payment_type"
+      ],
+      "is_custom": false,
+      "upstream_dependencies": [
+        {
+          "table": "marts.fct_orders",
+          "column": "is_canceled"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "customer_state"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_product_category_en"
+        },
+        {
+          "table": "marts.fct_orders",
+          "column": "primary_payment_type"
+        }
+      ],
+      "tier": "certified",
+      "domain": "履约供应链",
+      "level": 1,
+      "parent_metric": "delivered_gmv",
+      "edge_type": "driver",
+      "direction": "lower_is_better",
+      "alert_threshold_pct": 0.02,
+      "format": "percent",
+      "default_time_col": "order_purchase_month",
+      "ai_hint": "全量订单口径，监控支付失败或履约前取消异常。",
+      "starter_questions": [
+        "哪个品类的订单取消率最高？"
       ]
     }
   ],

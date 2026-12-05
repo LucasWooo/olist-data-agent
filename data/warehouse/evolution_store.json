@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "active_entries": {
+    "term:成交额 / gmv": {
+      "entry_id": "term:成交额 / gmv",
+      "kind": "terminology",
+      "version": 1,
+      "created_at": "2026-12-05T03:15:20.259871+00:00",
+      "updated_at": "2026-12-05T03:15:20.259871+00:00",
+      "payload": {
+        "alias": "成交额 / GMV",
+        "canonical_target": "gmv_delivered",
+        "target_type": "metric",
+        "description": "实际签收成交额 (Delivered GMV)（签收口径，对应指标 gmv_delivered）：仅统计最终成功签收（delivered）的订单成交额，排除取消和在途订单。",
+        "confirmed_by_user": true
+      }
+    }
+  },
+  "history": [
+    {
+      "version": 1,
+      "timestamp": "2026-12-05T03:15:20.259871+00:00",
+      "action": "add",
+      "entry_id": "term:成交额 / gmv",
+      "kind": "terminology",
+      "previous_state": null,
+      "new_state": {
+        "entry_id": "term:成交额 / gmv",
+        "kind": "terminology",
+        "version": 1,
+        "created_at": "2026-12-05T03:15:20.259871+00:00",
+        "updated_at": "2026-12-05T03:15:20.259871+00:00",
+        "payload": {
+          "alias": "成交额 / GMV",
+          "canonical_target": "gmv_delivered",
+          "target_type": "metric",
+          "description": "实际签收成交额 (Delivered GMV)（签收口径，对应指标 gmv_delivered）：仅统计最终成功签收（delivered）的订单成交额，排除取消和在途订单。",
+          "confirmed_by_user": true
+        }
+      },
+      "reason": "user_confirmed_terminology"
+    }
+  ]
+}

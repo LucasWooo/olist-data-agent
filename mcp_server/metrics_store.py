@@ -47,6 +47,17 @@ class MetricDefinition(BaseModel):
     drill_down_dimensions: list[str] = Field(default_factory=list)
     is_custom: bool = True
     upstream_dependencies: list[dict[str, str]] = Field(default_factory=list)
+    tier: Literal["certified", "draft", "deprecated"] = "certified"
+    domain: str = "通用"
+    level: int = Field(default=1, ge=0, le=5)
+    parent_metric: str | None = None
+    edge_type: Literal["identity", "driver"] = "identity"
+    direction: Literal["higher_is_better", "lower_is_better"] = "higher_is_better"
+    alert_threshold_pct: float = Field(default=0.05, ge=0.0)
+    format: str = "number"
+    default_time_col: str | None = None
+    ai_hint: str | None = None
+    starter_questions: list[str] = Field(default_factory=list)
 
     @field_validator("metric_type", mode="before")
     @classmethod
@@ -106,7 +117,7 @@ class MetricsStore:
         self.config = config
 
     def _load_semantic_dict(self) -> dict[str, Any]:
-        path = Path(self.config.semantic_dict_path)
+        path = self.config.resolve_path(self.config.semantic_dict_path) or Path(self.config.semantic_dict_path)
         if not path.exists():
             return {"version": "1.0", "tables": {}, "metrics": [], "granularity_rules": []}
         text = path.read_text(encoding="utf-8")
@@ -119,13 +130,23 @@ class MetricsStore:
         return data
 
     def _save_semantic_dict(self, data: dict[str, Any]) -> None:
-        path = Path(self.config.semantic_dict_path)
+        path = self.config.resolve_path(self.config.semantic_dict_path) or Path(self.config.semantic_dict_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    def list_metrics(self) -> list[dict[str, Any]]:
+    def list_metrics(
+        self,
+        *,
+        tier: str | None = None,
+        domain: str | None = None,
+    ) -> list[dict[str, Any]]:
         data = self._load_semantic_dict()
-        return list(data.get("metrics", []))
+        metrics = list(data.get("metrics", []))
+        if tier is not None:
+            metrics = [m for m in metrics if m.get("tier", "certified") == tier]
+        if domain is not None:
+            metrics = [m for m in metrics if m.get("domain") == domain]
+        return metrics
 
     def search_metrics(self, query: str = "", limit: int = 10) -> list[dict[str, Any]]:
         metrics = self.list_metrics()
