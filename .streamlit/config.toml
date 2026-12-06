@@ -10,9 +10,3 @@ showErrorDetails = false
 [browser]
 gatherUsageStats = false
 
-[theme]
-primaryColor = "#1F6FEB"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F6F8FA"
-textColor = "#1F2328"
-font = "sans serif"

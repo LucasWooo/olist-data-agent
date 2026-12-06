@@ -9,9 +9,9 @@
       "updated_at": "2026-12-05T03:15:20.259871+00:00",
       "payload": {
         "alias": "成交额 / GMV",
-        "canonical_target": "gmv_delivered",
+        "canonical_target": "delivered_gmv",
         "target_type": "metric",
-        "description": "实际签收成交额 (Delivered GMV)（签收口径，对应指标 gmv_delivered）：仅统计最终成功签收（delivered）的订单成交额，排除取消和在途订单。",
+        "description": "实际签收成交额 (Delivered GMV)（签收口径，对应指标 delivered_gmv）：仅统计最终成功签收（delivered）的订单成交额，排除取消和在途订单。",
         "confirmed_by_user": true
       }
     }
@@ -32,9 +32,9 @@
         "updated_at": "2026-12-05T03:15:20.259871+00:00",
         "payload": {
           "alias": "成交额 / GMV",
-          "canonical_target": "gmv_delivered",
+          "canonical_target": "delivered_gmv",
           "target_type": "metric",
-          "description": "实际签收成交额 (Delivered GMV)（签收口径，对应指标 gmv_delivered）：仅统计最终成功签收（delivered）的订单成交额，排除取消和在途订单。",
+          "description": "实际签收成交额 (Delivered GMV)（签收口径，对应指标 delivered_gmv）：仅统计最终成功签收（delivered）的订单成交额，排除取消和在途订单。",
           "confirmed_by_user": true
         }
       },

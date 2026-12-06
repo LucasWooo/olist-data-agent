@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,170 @@ from mcp_server.metrics_store import MetricsStore
 
 TEXT_TYPES = {"VARCHAR", "TEXT", "STRING", "CHAR", "BPCHAR", "BOOLEAN"}
 TEMPORAL_TYPES = {"DATE", "TIMESTAMP", "TIMESTAMPTZ", "TIMESTAMP WITH TIME ZONE", "DATETIME"}
+
+# Multiplicative accounting identities supported by zero-residual LMDI-I decomposition
+MULTIPLICATIVE_IDENTITIES: dict[str, dict[str, Any]] = {
+    "delivered_gmv": {
+        "formula": "实际签收成交额 = 已履约订单量 × 已履约客单价",
+        "factors": [
+            ("delivered_orders_count", "已履约订单量", "SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END)"),
+            (
+                "avg_order_value",
+                "已履约客单价",
+                "SUM(delivered_gmv) / NULLIF(SUM(CASE WHEN is_delivered THEN 1 ELSE 0 END), 0)",
+            ),
+        ],
+    },
+    "placed_gmv": {
+        "formula": "下单成交额 = 下单订单量 × 下单客单价",
+        "factors": [
+            ("total_orders", "下单订单量", "COUNT(*)"),
+            ("placed_aov", "下单客单价", "SUM(placed_gmv) / NULLIF(COUNT(*), 0)"),
+        ],
+    },
+    "paid_gmv": {
+        "formula": "支付确认成交额 = 支付订单量 × 支付客单价",
+        "factors": [
+            ("paid_orders_count", "支付订单量", "SUM(CASE WHEN total_payment_value > 0 THEN 1 ELSE 0 END)"),
+            (
+                "paid_aov",
+                "支付客单价",
+                "SUM(total_payment_value) / NULLIF(SUM(CASE WHEN total_payment_value > 0 THEN 1 ELSE 0 END), 0)",
+            ),
+        ],
+    },
+}
+
+
+def _js_divergence_pair(p: float, q: float) -> float:
+    """Compute symmetric Jensen-Shannon divergence contribution for a single positive pair (p, q)."""
+    p_c = max(float(p), 1e-12)
+    q_c = max(float(q), 1e-12)
+    m = 0.5 * (p_c + q_c)
+    return 0.5 * (p_c * math.log(p_c / m) + q_c * math.log(q_c / m))
+
+
+def _binary_jsd(p: float, q: float) -> float:
+    """Jensen-Shannon divergence between two Bernoulli probabilities p, q in [0, 1], scaled to [0, 1]."""
+    p_c = min(max(float(p), 1e-9), 1.0 - 1e-9)
+    q_c = min(max(float(q), 1e-9), 1.0 - 1e-9)
+    jsd = _js_divergence_pair(p_c, q_c) + _js_divergence_pair(1.0 - p_c, 1.0 - q_c)
+    return min(1.0, max(0.0, jsd / math.log(2.0)))
+
+
+def compute_lmdi_decomposition(
+    formula: str,
+    factors: list[tuple[str, str, float, float]],
+) -> dict[str, Any] | None:
+    """Zero-residual LMDI-I logarithmic mean decomposition for Y = prod(X_k).
+
+    Each factor tuple is (name, display_name, baseline_value, target_value).
+    Returns None if any factor is non-positive (logarithm undefined).
+    """
+    if len(factors) < 2:
+        return None
+    if any(b <= 0.0 or t <= 0.0 for _, _, b, t in factors):
+        return None
+
+    y0 = math.prod(b for _, _, b, _ in factors)
+    y1 = math.prod(t for _, _, _, t in factors)
+    total_delta = y1 - y0
+
+    if abs(total_delta) < 1e-12:
+        log_mean = y0
+    else:
+        log_mean = total_delta / math.log(y1 / y0)
+
+    factor_results: list[dict[str, Any]] = []
+    contrib_sum = 0.0
+    for fname, fdisp, b_val, t_val in factors:
+        contrib = log_mean * math.log(t_val / b_val)
+        contrib_sum += contrib
+        delta_pct = round(((t_val - b_val) / b_val) * 100.0, 2) if b_val != 0 else None
+        share_pct = round((contrib / total_delta) * 100.0, 2) if abs(total_delta) > 1e-12 else 0.0
+        factor_results.append(
+            {
+                "name": fname,
+                "display_name": fdisp,
+                "baseline": b_val,
+                "target": t_val,
+                "delta": t_val - b_val,
+                "delta_pct": delta_pct,
+                "contribution": contrib,
+                "contribution_share_pct": share_pct,
+            }
+        )
+
+    residual = abs(contrib_sum - total_delta)
+    return {
+        "method": "LMDI-I",
+        "evidence_level": "arithmetic_identity",
+        "formula": formula,
+        "baseline_product": y0,
+        "target_product": y1,
+        "total_delta": total_delta,
+        "log_mean_weight": log_mean,
+        "residual": residual,
+        "is_exact": residual < 1e-6,
+        "factors": factor_results,
+    }
+
+
+def _enrich_adtributor_scores(
+    slices: list[dict[str, Any]],
+    *,
+    is_ratio: bool,
+    scale: float = 1.0,
+) -> list[dict[str, Any]]:
+    """Compute Adtributor Explanatory Power (EP) and JSD Surprise score for each dimension slice."""
+    if not slices:
+        return []
+
+    effect_key = "total_effect" if is_ratio else "delta"
+    total_abs_effect = sum(abs(float(s.get(effect_key, 0.0))) for s in slices)
+    base_sum = sum(max(0.0, float(s.get("baseline", 0.0))) for s in slices) if not is_ratio else 1.0
+    tgt_sum = sum(max(0.0, float(s.get("target", 0.0))) for s in slices) if not is_ratio else 1.0
+
+    raw_surprises: list[float] = []
+    eps: list[float] = []
+
+    for s in slices:
+        eff = abs(float(s.get(effect_key, 0.0)))
+        ep = (eff / total_abs_effect) if total_abs_effect > 1e-12 else 0.0
+        eps.append(ep)
+
+        if is_ratio:
+            # Normalize rates into (0, 1) to measure genuine rate-shift surprise independent of slice size
+            denom = scale if scale > 1.0 else 1.0
+            r0 = float(s.get("baseline_ratio", 0.0)) / denom
+            r1 = float(s.get("target_ratio", 0.0)) / denom
+            if 0.0 <= r0 <= 1.0 and 0.0 <= r1 <= 1.0:
+                rate_jsd = _binary_jsd(r0, r1)
+            else:
+                # Non-probability ratios (e.g., AOV): use symmetric relative log-shift
+                rate_jsd = min(1.0, abs(math.log((abs(r1) + 1e-6) / (abs(r0) + 1e-6))))
+            share_jsd = _binary_jsd(float(s.get("baseline_share", 0.0)), float(s.get("target_share", 0.0)))
+            surprise = 0.75 * rate_jsd + 0.25 * share_jsd
+        else:
+            p = (max(0.0, float(s.get("baseline", 0.0))) / base_sum) if base_sum > 1e-12 else 0.0
+            q = (max(0.0, float(s.get("target", 0.0))) / tgt_sum) if tgt_sum > 1e-12 else 0.0
+            share_jsd = _binary_jsd(p, q)
+            b_val = abs(float(s.get("baseline", 0.0)))
+            t_val = abs(float(s.get("target", 0.0)))
+            rel_shift = min(1.0, abs(t_val - b_val) / max(b_val, 1.0))
+            surprise = 0.5 * share_jsd + 0.5 * rel_shift
+
+        raw_surprises.append(surprise)
+
+    max_surprise = max(raw_surprises) if raw_surprises else 1.0
+    for s, ep, raw_sur in zip(slices, eps, raw_surprises):
+        norm_sur = (raw_sur / max_surprise) if max_surprise > 1e-12 else 0.0
+        adt_score = 0.5 * norm_sur + 0.5 * ep
+        s["explanatory_power"] = round(ep, 4)
+        s["surprise_score"] = round(raw_sur, 6)
+        s["adtributor_score"] = round(adt_score, 4)
+
+    return sorted(slices, key=lambda x: x["adtributor_score"], reverse=True)
 
 
 def _quote_ident(name: str) -> str:
@@ -194,6 +359,7 @@ def _run_additive_attribution(
     total_delta = target_val - baseline_val
 
     dim_drivers: dict[str, list[dict[str, Any]]] = {}
+    adtributor_drivers: dict[str, list[dict[str, Any]]] = {}
     dim_summaries: list[dict[str, Any]] = []
 
     for dim in dimensions:
@@ -243,17 +409,23 @@ def _run_additive_attribution(
                 }
             )
 
+        adt_ranked = _enrich_adtributor_scores(all_slices, is_ratio=False)
         dim_drivers[dim] = all_slices[: max(1, int(top_k))]
+        adtributor_drivers[dim] = adt_ranked[: max(1, int(top_k))]
         max_abs = max((abs(s["delta"]) for s in all_slices), default=0.0)
+        max_adt = max((s["adtributor_score"] for s in all_slices), default=0.0)
         top_slice = all_slices[0] if all_slices else None
         dim_summaries.append(
             {
                 "dimension": dim,
+                "evidence_level": "statistical_association",
                 "slice_count": len(all_slices),
                 "max_abs_delta": max_abs,
+                "max_adtributor_score": max_adt,
                 "slice_delta_sum": slice_delta_sum,
                 "conservation_diff": abs(slice_delta_sum - total_delta),
                 "top_driver": top_slice,
+                "adtributor_top_driver": adt_ranked[0] if adt_ranked else None,
             }
         )
 
@@ -265,6 +437,7 @@ def _run_additive_attribution(
         "delta": total_delta,
         "delta_pct": round((total_delta / baseline_val) * 100.0, 2) if baseline_val != 0 else None,
         "dimension_drivers": dim_drivers,
+        "adtributor_drivers": adtributor_drivers,
         "dimension_ranking": dim_summaries,
     }
 
@@ -306,6 +479,7 @@ def _run_ratio_attribution(
         denominator_effect = 0.0
 
     dim_drivers: dict[str, list[dict[str, Any]]] = {}
+    adtributor_drivers: dict[str, list[dict[str, Any]]] = {}
     dim_summaries: list[dict[str, Any]] = []
 
     for dim in dimensions:
@@ -403,18 +577,24 @@ def _run_ratio_attribution(
             )
 
         all_slices.sort(key=lambda item: abs(item["total_effect"]), reverse=True)
+        adt_ranked = _enrich_adtributor_scores(all_slices, is_ratio=True, scale=scale)
         dim_drivers[dim] = all_slices[: max(1, int(top_k))]
+        adtributor_drivers[dim] = adt_ranked[: max(1, int(top_k))]
         max_abs = max((abs(s["total_effect"]) for s in all_slices), default=0.0)
+        max_adt = max((s["adtributor_score"] for s in all_slices), default=0.0)
         dim_summaries.append(
             {
                 "dimension": dim,
+                "evidence_level": "statistical_association",
                 "slice_count": len(all_slices),
                 "max_abs_effect": max_abs,
+                "max_adtributor_score": max_adt,
                 "total_rate_effect": sum_rate_eff,
                 "total_mix_shift_effect": sum_mix_eff,
                 "slice_effect_sum": sum_total_eff,
                 "conservation_diff": abs(sum_total_eff - total_delta),
                 "top_driver": all_slices[0] if all_slices else None,
+                "adtributor_top_driver": adt_ranked[0] if adt_ranked else None,
             }
         )
 
@@ -432,8 +612,50 @@ def _run_ratio_attribution(
         "numerator_effect": numerator_effect,
         "denominator_effect": denominator_effect,
         "dimension_drivers": dim_drivers,
+        "adtributor_drivers": adtributor_drivers,
         "dimension_ranking": dim_summaries,
     }
+
+
+def _run_lmdi_if_applicable(
+    con: duckdb.DuckDBPyConnection,
+    metric_name: str,
+    qtable: str,
+    extra_filter: str,
+    base_pred: str,
+    tgt_pred: str,
+    baseline_val: float,
+    target_val: float,
+) -> dict[str, Any] | None:
+    """Compute LMDI-I zero-residual decomposition if metric has a registered multiplicative identity."""
+    spec = MULTIPLICATIVE_IDENTITIES.get(metric_name)
+    if not spec:
+        return None
+    factor_tuples: list[tuple[str, str, float, float]] = []
+    for fname, fdisp, fexpr in spec["factors"]:
+        try:
+            b_row = con.execute(
+                f"SELECT ({fexpr}) FROM {qtable} WHERE {extra_filter} AND {base_pred}"
+            ).fetchone()
+            t_row = con.execute(
+                f"SELECT ({fexpr}) FROM {qtable} WHERE {extra_filter} AND {tgt_pred}"
+            ).fetchone()
+            b_v = float(b_row[0]) if b_row and b_row[0] is not None else 0.0
+            t_v = float(t_row[0]) if t_row and t_row[0] is not None else 0.0
+        except duckdb.Error:
+            return None
+        factor_tuples.append((fname, fdisp, b_v, t_v))
+
+    lmdi = compute_lmdi_decomposition(spec["formula"], factor_tuples)
+    if lmdi is None:
+        return None
+    # Guard: ensure the product matches the metric values within tiny floating tolerance
+    scale_ref = max(abs(baseline_val), abs(target_val), 1.0)
+    if abs(lmdi["baseline_product"] - baseline_val) / scale_ref > 1e-3:
+        return None
+    if abs(lmdi["target_product"] - target_val) / scale_ref > 1e-3:
+        return None
+    return lmdi
 
 
 def _build_conclusion(
@@ -453,9 +675,16 @@ def _build_conclusion(
         f"{direction} {delta:+.4f}{pct_str}。"
     ]
 
-    if result["metric_type"] == "ratio":
+    lmdi = result.get("identity_decomposition")
+    if lmdi and lmdi.get("factors"):
+        factor_parts = [
+            f"{f['display_name']}贡献 {f['contribution']:+.2f}（占比 {f['contribution_share_pct']:.1f}%）"
+            for f in lmdi["factors"]
+        ]
+        lines.append(f"【一级证据·LMDI无残差恒等拆解】{lmdi['formula']}：" + "，".join(factor_parts) + "。")
+    elif result["metric_type"] == "ratio":
         lines.append(
-            f"整体拆解：分子效应 {result['numerator_effect']:+.4f}，分母效应 {result['denominator_effect']:+.4f}。"
+            f"【一级证据·分子分母恒等拆解】分子效应 {result['numerator_effect']:+.4f}，分母效应 {result['denominator_effect']:+.4f}。"
         )
 
     ranking = result.get("dimension_ranking") or []
@@ -466,12 +695,12 @@ def _build_conclusion(
         if top_slice:
             if result["metric_type"] == "additive":
                 lines.append(
-                    f"影响最大维度为 {dim_name}，其中切片 '{top_slice['value']}' 变化 {top_slice['delta']:+.4f}"
+                    f"【二级证据·多维统计关联】影响最大维度为 {dim_name}，其中切片 '{top_slice['value']}' 变化 {top_slice['delta']:+.4f}"
                     f"（贡献率 {top_slice['contribution_pct']:.2f}%）。"
                 )
             else:
                 lines.append(
-                    f"影响最大维度为 {dim_name}，其中切片 '{top_slice['value']}' 总影响 {top_slice['total_effect']:+.4f}"
+                    f"【二级证据·多维统计关联】影响最大维度为 {dim_name}，其中切片 '{top_slice['value']}' 总影响 {top_slice['total_effect']:+.4f}"
                     f"（组内率变化 {top_slice['rate_effect']:+.4f}，结构占比偏移 {top_slice['mix_shift_effect']:+.4f}，"
                     f"贡献率 {top_slice['contribution_pct']:.2f}%）。"
                 )
@@ -570,6 +799,29 @@ def run_attribution(
                 dimensions=resolved_dims,
                 top_k=top_k,
             )
+
+        lmdi = _run_lmdi_if_applicable(
+            con=con,
+            metric_name=metric_name,
+            qtable=qtable,
+            extra_filter=extra_filter,
+            base_pred=base_pred,
+            tgt_pred=tgt_pred,
+            baseline_val=core["baseline_value"],
+            target_val=core["target_value"],
+        )
+        if lmdi is not None:
+            core["identity_decomposition"] = lmdi
+
+        evidence_tiers = {
+            "tier_1_arithmetic_identity": (
+                "LMDI-I 无残差乘法恒等拆解"
+                if lmdi is not None
+                else ("Bennet/Shapley 分子分母恒等拆解" if core["metric_type"] == "ratio" else "累加型维度求和守恒")
+            ),
+            "tier_2_statistical_association": "Adtributor（JSD 意外度 × 解释力 EP）多维切片综合排序",
+        }
+        core["evidence_tiers"] = evidence_tiers
 
         conclusion = _build_conclusion(metric_name, baseline_period, target_period, core)
         return {

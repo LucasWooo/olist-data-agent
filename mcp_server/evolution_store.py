@@ -296,3 +296,75 @@ class EvolutionStore:
             "pitfalls": pitfalls[:limit],
             "few_shots": examples[:limit],
         }
+
+    def get_metric_starter_questions(
+        self,
+        metric_name: str,
+        *,
+        base_table: str = "",
+        display_name: str = "",
+        synonyms: list[str] | None = None,
+        static_questions: list[str] | None = None,
+        limit: int = 4,
+    ) -> list[dict[str, Any]]:
+        """Blend high-scoring evolved few-shot Q&As with static starter questions for a metric."""
+        evolved_items: list[dict[str, Any]] = []
+        keywords = {
+            k.strip().lower()
+            for k in [metric_name, display_name, *(synonyms or [])]
+            if k and k.strip()
+        }
+        table_bare = base_table.split(".")[-1].lower() if base_table else ""
+
+        few_shots = self.list_entries(kind="few_shot")
+        # Sort by highest score then most recent version
+        few_shots.sort(
+            key=lambda e: (float(e.get("payload", {}).get("score", 0.0)), int(e.get("version", 0))),
+            reverse=True,
+        )
+
+        seen_q: set[str] = set()
+        for entry in few_shots:
+            payload = entry.get("payload") or {}
+            q_text = str(payload.get("question") or "").strip()
+            sql_text = str(payload.get("sql") or "").lower()
+            tags = {str(t).strip().lower() for t in (payload.get("tags") or [])}
+            if not q_text or q_text in seen_q:
+                continue
+
+            q_low = q_text.lower()
+            matched = (
+                metric_name.lower() in tags
+                or any(kw in q_low for kw in keywords)
+                or (table_bare and table_bare in sql_text and any(kw in sql_text for kw in keywords))
+            )
+            if matched:
+                seen_q.add(q_text)
+                evolved_items.append(
+                    {
+                        "question": q_text,
+                        "source": "evolution",
+                        "score": float(payload.get("score", 0.0)),
+                        "entry_id": entry.get("entry_id"),
+                    }
+                )
+            if len(evolved_items) >= limit:
+                break
+
+        result = list(evolved_items)
+        for sq in static_questions or []:
+            sq_clean = str(sq).strip()
+            if sq_clean and sq_clean not in seen_q:
+                seen_q.add(sq_clean)
+                result.append(
+                    {
+                        "question": sq_clean,
+                        "source": "certified_default",
+                        "score": None,
+                        "entry_id": None,
+                    }
+                )
+            if len(result) >= limit:
+                break
+
+        return result[:limit]

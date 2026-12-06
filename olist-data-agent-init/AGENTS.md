@@ -31,7 +31,7 @@
 | MCP 插件服务 | `mcp_server/server.py`（`uv run python -m mcp_server.server`） | 在项目根执行；通过环境变量指向 DuckDB 与语义 JSON；已验证 |
 | 网页演示台 | `web/app.py`（`uv run streamlit run web/app.py`） | 在项目根执行；配置 `.env` 中大模型 API Key 可启真模型，未配置时支持离线规则演示；已验证 HTTP 200 |
 | 自动化评测 | `scripts/run_eval.py`（`uv run python scripts/run_eval.py --three-round`） | 在项目根执行；输出至 `eval/reports/`；确定性流水线已验证，真模型实测待配置 API Key |
-| 全量验收 | `uv run pytest -p no:cacheprovider tests/ -q` | 在项目根执行；93 项测试全部通过为最低验收门槛 |
+| 全量验收 | `uv run pytest -p no:cacheprovider tests/ -q` | 在项目根执行；109 项测试全部通过为最低验收门槛 |
 
 ## 硬红线
 
@@ -63,7 +63,7 @@
 - 数据来源、时区、单位和缺失值处理：原始数据源自 Kaggle/GitHub 公开 Olist 9 张交易表与 2 张招商漏斗表，金额单位为巴西雷亚尔（BRL）；原始 2016–2018 年时间戳保持间隔不变等距平移至 2025–2026 年（最大下单日对齐 `2026-11-30`）；取消单或未送达单的物流时间保留 `null`，存在时间先后倒挂的脏数据标记/清洗后不参与时效计算。
 - 计算公式、判定标准与质量门槛：下单成交额、支付确认成交额、实际签收成交额严格分口径注册；用户复购率按全局唯一客户编号 `customer_unique_id` 计算（约 3.12%）；支付流水先按订单粒度聚合，与原表总金额相对偏差必须小于 `0.01%`。
 - 历史产物路径与唯一命名：数仓主库 `data/warehouse/olist_dw.duckdb`、血缘 `data/warehouse/lineage.json`、质量报告 `data/warehouse/quality_report.json`、评测报告 `eval/reports/`。
-- 最低验收：全量自动化测试 `pytest -p no:cacheprovider tests/ -q` 93 项全部通过，且无未处理的环境或安全守卫异常。
+- 最低验收：全量自动化测试 `pytest -p no:cacheprovider tests/ -q` 109 项全部通过，且无未处理的环境或安全守卫异常。
 - 交付方式：向用户提供可打开的项目相对路径与命令说明，明确区分已验证项、待配置 API Key 实测项与待确认公网发布项。
 
 ## 更新与接手
